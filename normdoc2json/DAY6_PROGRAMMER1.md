@@ -77,3 +77,23 @@ Pyright: **0 errors, 0 warnings**. Использован CLI Pyright; сам Py
 .\.venv\Scripts\python -m pytest -q tests/test_day6_end_to_end.py --tb=short
 .\.venv\Scripts\python -m tests.day6_corpus --output ../tmp/day6-control/inputs
 ```
+
+## Шаг 3. Отказы и ручная проверка
+
+Добавлены реальные CLI-проверки повреждённого PNG рядом с исправным PDF
+в обычном и строгом режиме. Повреждённый файл не создаёт фиктивной карты,
+исправный сохраняется. Проверен PDF с первой страницей сверх лимита площади
+и исправным сканом на второй: JSON содержит карту P2, предупреждение P1,
+`requires_manual_review`, код 1 в strict. Повторный запуск с debug не включает
+отладочные PNG в пакет; рамки и сырой JSON второй страницы сохранены.
+
+Также выполнены проверки сбоя таблицы/текста OCR, TIFF, нераспознанной ячейки
+и локальности примечаний. Исправлены устаревшие тесты дня 5: заглушка OCR теперь
+принимает `text_image`, ожидания учитывают два варианта чтения шапки и дополнительную
+диагностику оси. Производственные CLI и семантика не менялись.
+
+```powershell
+.\.venv\Scripts\python -m pytest -q tests/test_day6_resilience.py tests/test_day5_own_fixes.py tests/test_ocr_pipeline.py tests/test_local_table_notes.py tests/test_day6_debug.py --tb=short
+```
+
+Результат: **25 passed, 8.36 с**.
