@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 import cv2
 import numpy as np
+import re
 from .ocr_engine import OCRWord
 
 
@@ -145,7 +146,7 @@ def cell_interior(image, box):
     band=max(2,round(min(h,w)*.08))
     horizontal[band:max(band,h-band)]=0
     vertical[:,band:max(band,w-band)]=0
-    mask=horizontal|vertical
+    mask=cv2.bitwise_or(horizontal, vertical)
     # Start with the proven inner area, then restore complete compact glyphs
     # from the edge band. Long connected grid strokes remain excluded.
     count,labels,stats,_=cv2.connectedComponentsWithStats(ink)
@@ -204,13 +205,27 @@ def recognize_cells(regions, image, engine, *, text_image=None):
     header_words=[]
     for bbox,cells in regions:
         header_bottom=bbox[1]+2*float(np.median([c[3]-c[1] for c in cells])) if cells else bbox[1]
+        median_height = float(np.median([c[3]-c[1] for c in cells])) if cells else 0
+        median_width = float(np.median([c[2]-c[0] for c in cells])) if cells else 0
+        top_cells = [c for c in cells if c[1] < bbox[1]+median_height*.5]
+        grouped = any(c[3]-c[1] > median_height*1.5 or c[2]-c[0] > median_width*1.5 for c in top_cells)
+        extended_bottom = bbox[1] + median_height * (2 if grouped else 1)
         for x0,y0,x1,y1 in cells:
+            if y0 < extended_bottom and getattr(engine, 'header_lang', None) and text_image is not None:
+                from .header_ocr import read_header
+                enhanced = read_header(text_image, (x0,y0,x1,y1), engine)
+                # The two-row header heuristic also covers numeric cells in
+                # single-row headers. Keep their proven numeric OCR path.
+                quality = sum(w.confidence for w in enhanced)/max(1,len(enhanced))
+                if quality >= .65 and re.search(r'[A-Za-zА-Яа-я]{2,}|[DLBHØ<>≤≥]', ' '.join(w.text for w in enhanced)):
+                    header_words.extend(enhanced)
+                    continue
             margin=0
             crop=cell_interior(image,(x0,y0,x1,y1))
             if not crop.size:
                 continue
+            original_crop = crop
             if y0 < header_bottom:
-                original_crop = crop.copy()
                 crop = clean_header_crop(crop)
             ink=np.argwhere(crop<128)
             if len(ink)<8:

@@ -207,8 +207,16 @@ def _read_ods(path: Path, result: SpreadsheetExtraction) -> None:
                             continue
                         kind = attr(cell, "office", "value-type")
                         value = None
+                        numeric_error = None
                         if kind in {"float", "currency", "percentage"}:
-                            value = float(attr(cell, "office", "value"))
+                            raw_value = attr(cell, "office", "value")
+                            if raw_value is None:
+                                numeric_error = "отсутствует office:value; сохранено null"
+                            else:
+                                try:
+                                    value = float(raw_value)
+                                except ValueError:
+                                    numeric_error = f"некорректное office:value {raw_value!r}; сохранено null"
                         elif kind in {"date", "time"}:
                             value = attr(cell, "office", kind + "-value")
                         elif kind == "boolean":
@@ -218,6 +226,8 @@ def _read_ods(path: Path, result: SpreadsheetExtraction) -> None:
                                 "".join(p.itertext()) for p in cell.findall("text:p", ns)) or None
                         for _ in range(int(attr(cell, "table", "number-columns-repeated", "1"))):
                             r, c = len(sheet.values) + 1, len(values) + 1
+                            if numeric_error is not None:
+                                result.warn(f"{sheet.name}!R{r}C{c}: {numeric_error}")
                             formula = attr(cell, "table", "formula")
                             if formula:
                                 sheet.formulas[r, c] = formula

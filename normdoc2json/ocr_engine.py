@@ -42,6 +42,8 @@ class TesseractEngine:
         missing = set(lang.split('+')) - set(available)
         if missing:
             raise RuntimeError('Missing Tesseract languages: ' + ', '.join(sorted(missing)))
+        self.header_lang = ('rus+Latin' if 'rus' in lang.split('+') else 'Latin') if (
+            'Latin' in available and set(lang.split('+')) <= {'rus', 'eng'}) else None
 
     def _run(self, args: list[str]) -> str:
         result = subprocess.run([self.executable, *args], capture_output=True,
@@ -51,12 +53,12 @@ class TesseractEngine:
             raise RuntimeError(result.stderr.strip() or 'Tesseract failed')
         return result.stdout
 
-    def recognize(self, image, psm=6):
+    def recognize(self, image, psm=6, *, lang=None):
         """Recognize an entire image, returning original words and confidence."""
         with tempfile.TemporaryDirectory(prefix='ingro_ocr_') as folder:
             path = Path(folder) / 'page.png'
             Image.fromarray(image).save(path, dpi=(300, 300))
-            raw = self._run([str(path), 'stdout', *self.options, '-l', self.lang,
+            raw = self._run([str(path), 'stdout', *self.options, '-l', lang or self.lang,
                              '--oem', '1', '--psm', str(psm), '-c', 'tessedit_create_tsv=1'])
         words = []
         for row in csv.DictReader(io.StringIO(raw), delimiter='\t', quoting=csv.QUOTE_NONE):
@@ -67,3 +69,7 @@ class TesseractEngine:
                                  max(0., min(1., float(row['conf']) / 100)),
                                  (int(row['block_num']), int(row['par_num']), int(row['line_num']))))
         return words
+
+    def recognize_header(self, image, psm=6):
+        """Use the broader Latin alphabet only for mixed-script table headers."""
+        return self.recognize(image, psm=psm, lang=self.header_lang)
