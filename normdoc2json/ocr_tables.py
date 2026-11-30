@@ -205,6 +205,12 @@ def recognize_cells(regions, image, engine, *, text_image=None):
     for bbox,cells in regions:
         header_bottom=bbox[1]+2*float(np.median([c[3]-c[1] for c in cells])) if cells else bbox[1]
         for x0,y0,x1,y1 in cells:
+            if y0 < header_bottom and getattr(engine, 'header_lang', None) and text_image is not None:
+                from .header_ocr import read_header
+                enhanced = read_header(text_image, (x0,y0,x1,y1), engine)
+                if enhanced:
+                    header_words.extend(enhanced)
+                    continue
             margin=0
             crop=cell_interior(image,(x0,y0,x1,y1))
             if not crop.size:

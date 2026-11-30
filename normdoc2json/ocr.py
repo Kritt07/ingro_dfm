@@ -63,6 +63,8 @@ def iter_ocr_pages(path, *, lang='rus+eng', engine=None, debug_dir=None,
     engine = engine or TesseractEngine(lang=lang)
     for page in _pages(path,max_pixels):
         result = OCRPage(str(path),page.page_number)
+        if isinstance(engine, TesseractEngine) and engine.header_lang is None:
+            result.warnings.append('Extended header OCR unavailable; install Latin with normdoc2json.setup_ocr')
         try:
             rectified = rectify_table_plane(page)
             prepared = preprocess_page(rectified,max_pixels=max_pixels,deskew=rectified is page)
