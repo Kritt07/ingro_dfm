@@ -16,12 +16,16 @@ def normalize(text):
     return ' '.join(text.split())
 
 
-def audit(output):
-    folder = Path(__file__).parent / 'fixtures/phone_photos'
-    expected = json.loads((folder / 'expected.json').read_text(encoding='utf-8'))
-    context_ref = json.loads((folder / 'expected_context.json').read_text(encoding='utf-8'))
+def audit(output, folder=None, pattern='*.jpg'):
+    references = Path(__file__).parent / 'fixtures/phone_photos'
+    folder = folder or references
+    expected = json.loads((references / 'expected.json').read_text(encoding='utf-8'))
+    context_ref = json.loads((references / 'expected_context.json').read_text(encoding='utf-8'))
     results = []
-    for path in sorted(folder.glob('*.jpg')):
+    paths = sorted(folder.glob(pattern))
+    if not paths:
+        raise ValueError(f'No inputs matching {pattern} in {folder}')
+    for path in paths:
         start = time.perf_counter()
         pages = list(iter_ocr_pages(path))
         seconds = time.perf_counter() - start
@@ -71,6 +75,8 @@ def audit(output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--input', type=Path)
+    parser.add_argument('--pattern', default='*.jpg')
     args = parser.parse_args()
     logging.disable(logging.WARNING)
-    audit(args.output)
+    audit(args.output, args.input, args.pattern)
