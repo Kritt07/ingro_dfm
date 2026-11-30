@@ -145,7 +145,7 @@ def cell_interior(image, box):
     band=max(2,round(min(h,w)*.08))
     horizontal[band:max(band,h-band)]=0
     vertical[:,band:max(band,w-band)]=0
-    mask=horizontal|vertical
+    mask=cv2.bitwise_or(horizontal, vertical)
     # Start with the proven inner area, then restore complete compact glyphs
     # from the edge band. Long connected grid strokes remain excluded.
     count,labels,stats,_=cv2.connectedComponentsWithStats(ink)
@@ -209,8 +209,8 @@ def recognize_cells(regions, image, engine, *, text_image=None):
             crop=cell_interior(image,(x0,y0,x1,y1))
             if not crop.size:
                 continue
+            original_crop = crop
             if y0 < header_bottom:
-                original_crop = crop.copy()
                 crop = clean_header_crop(crop)
             ink=np.argwhere(crop<128)
             if len(ink)<8:
