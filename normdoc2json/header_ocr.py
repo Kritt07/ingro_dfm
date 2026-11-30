@@ -14,7 +14,8 @@ def restore_comparison_bars(image, words):
     _, _, stats, _ = cv2.connectedComponentsWithStats(binary)
     result = []
     for word in words:
-        if word.text not in {'<', '>'}:
+        directions = [s for s in word.text if s in '<>']
+        if len(directions) != 1 or '<=' in word.text or '>=' in word.text:
             result.append(word)
             continue
         x0, y0, x1, y1 = word.bbox
@@ -30,7 +31,7 @@ def restore_comparison_bars(image, words):
             and ba >= bw*bh*.65
             for x,y,w,h,_ in nearby for bx,by,bw,bh,ba in nearby
         )
-        result.append(replace(word, text='≤' if word.text == '<' else '≥',
+        result.append(replace(word, text=word.text.replace(directions[0], '≤' if directions[0] == '<' else '≥'),
                               confidence=min(word.confidence, .79)) if inclusive else word)
     return result
 
@@ -38,7 +39,7 @@ def restore_comparison_bars(image, words):
 def read_header(gray, box, engine):
     """Keep the grayscale glyphs and map OCR rectangles back to page pixels."""
     x0,y0,x1,y1 = box
-    inset = max(2, min(6, round(min(x1-x0, y1-y0)*.025)))
+    inset = max(3, round(min(x1-x0, y1-y0)*.08))
     crop = gray[y0+inset:y1-inset, x0+inset:x1-inset]
     if not crop.size:
         return []
@@ -48,9 +49,21 @@ def read_header(gray, box, engine):
                and h < crop.shape[0]*.85 and w < crop.shape[1]*.5]
     typical = float(np.percentile(heights, 75)) if heights else 40.
     scale = min(1., 40./typical)
-    resized = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    padded = np.pad(resized,20,constant_values=255)
-    words = engine.recognize_header(padded,psm=6)
+    # Local thresholding is necessary for shaded phone photographs: the OCR
+    # engine's own page threshold can leave the background darker than glyphs.
+    candidates = []
+    for candidate_scale in dict.fromkeys((scale, 1.)):
+        resized = cv2.resize(crop, None, fx=candidate_scale, fy=candidate_scale,
+                             interpolation=cv2.INTER_AREA)
+        local = cv2.threshold(resized,0,255,cv2.THRESH_BINARY+cv2.THRESH_OTSU)[1]
+        padded = np.pad(local,20,constant_values=255)
+        words = engine.recognize_header(padded,psm=6)
+        count = sum(len(w.text) for w in words)
+        score = sum(w.confidence*len(w.text) for w in words)/max(1,count)
+        candidates.append((score,words,padded,candidate_scale))
+        if score >= .93:
+            break
+    _, words, padded, scale = max(candidates,key=lambda item:item[0])
     words = restore_comparison_bars(padded, words)
     return [replace(w,bbox=(round(x0+inset+(w.bbox[0]-20)/scale),
                             round(y0+inset+(w.bbox[1]-20)/scale),
