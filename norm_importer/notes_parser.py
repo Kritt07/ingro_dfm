@@ -22,6 +22,12 @@ NEGATED_CONDITION_PATTERN = re.compile(
     flags=re.IGNORECASE,
 )
 
+MUL_PATTERN = re.compile(
+    r"(?:(?:коэффициент\w*|умножать\s+на|применять\s+с|принимать\s+с)\s*(?:[КK][а-яА-Яa-zA-Z0-9_]*\s*=\s*)?|"
+    r"(?<![а-яА-Яa-zA-Z0-9_])[КK](?:_[а-яА-Яa-zA-Z0-9]+|[а-яА-Яa-zA-Z0-9]{0,5})\s*=\s*)"
+    r"([^\s;]+)",
+    flags=re.IGNORECASE,
+)
 
 def clean_ocr_numeric_token(raw_value: str) -> str:
     """
@@ -165,6 +171,14 @@ def _detect_condition(line: str, fallback_idx: int) -> Tuple[str, bool | str, Op
             f"Обнаружено составное условие ({serialized}); проверьте применимость всех признаков: {line}",
         )
 
+    depth_range = re.search(
+        r"глубин\w*[^\d]{0,15}(\d+(?:[.,]\d+)?\s*(?:\.\.\.|\.\.|-|–|—)\s*\d+(?:[.,]\d+)?)\s*(?:мм)?",
+        lower,
+    )
+    if depth_range:
+        norm_rng = re.sub(r"\s+", "", depth_range.group(1).replace(",", "."))
+        return "depth_mm_range", norm_rng, None
+    
     return f"custom_condition_{fallback_idx}", True, None
 
 

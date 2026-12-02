@@ -103,36 +103,68 @@ def test_ld_ratio_equality_is_preserved():
         parsed = parse_card_header([f"Карта 43. Точение {condition}"])
         assert parsed.applicability.extra_params["ld_ratio"] == expected
 
-
 def test_xlsx_header_and_formula_integration(tmp_path: Path):
-    """Сквозной тест XLSX: извлечение номера карты, операции, условий и явной формулы из листа."""
+    """P2-01: XLSX с одной заданной осью (столбцы '25 50' без имени оси) сохраняет данные и ставит manual_review."""
     xlsx_path = tmp_path / "sample.xlsx"
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Карта 43 Точение"
 
-    # Строки преамбулы на листе (условия и явная формула)
     ws.append(["Материал: Сталь 170...210 HB, резец Т15К6, Ra 2,5, 9...8 квалитет, 3<L/D<=10"])
     ws.append(["Формула: T = Ttbl * Ktv"])
 
-    # Таблица нормативов
     ws.append(["Диаметр D, мм", 25, 50])
     ws.append([20, "0,85", "0,90"])
     ws.append([30, "0,92", "0,97"])
-
     wb.save(str(xlsx_path))
 
     doc = _parse_spreadsheet_file(xlsx_path)
 
-    assert doc.source_metadata.requires_manual_review is False
-    assert doc.source_metadata.warnings == []
+    assert doc.source_metadata.requires_manual_review is True
+    assert len(doc.source_metadata.warnings) >= 1
     assert len(doc.cards) == 1
 
-    card = doc.cards[0]
+    card = doc.cards.pop(0)
     assert card.card_id == "SAMPLE_CARD_43"
     assert card.applicability_conditions.operation_type == "Точение"
     assert card.applicability_conditions.material_group == "Сталь 170...210 HB"
     assert card.applicability_conditions.tool_material == "Т15К6"
-    assert card.applicability_conditions.extra_params["ld_ratio"] == "3<L/D<=10"
+    assert card.applicability_conditions.extra_params.get("ld_ratio") == "3<L/D<=10"
     assert card.calculation_formula == "Ttbl * Ktv"
     assert card.table_grid.values_matrix == [[0.85, 0.90], [0.92, 0.97]]
+
+
+def test_xlsx_two_explicit_axes_no_warnings_and_strict_cli(tmp_path: Path):
+    """P2-01: XLSX с двумя явно заданными осями даёт requires_manual_review=False; сомнительный XLSX в --strict даёт exit_code=1."""
+    from typer.testing import CliRunner
+    from norm_importer.cli import app
+    from norm_importer.schema import NormDocDocument
+
+    runner = CliRunner()
+
+    clean_xlsx = tmp_path / "clean_two_axes.xlsx"
+    wb1 = openpyxl.Workbook()
+    ws1 = wb1.active
+    ws1.title = "Карта 04 Сверление"
+    ws1.append(["Диаметр D, мм", "Длина отверстия L, мм, до", ""])
+    ws1.append(["Диаметр D, мм", 15, 30])
+    ws1.append([6, "0,28", "0,45"])
+    wb1.save(str(clean_xlsx))
+
+    clean_doc = _parse_spreadsheet_file(clean_xlsx)
+    assert clean_doc.source_metadata.requires_manual_review is False
+    assert clean_doc.source_metadata.warnings == []
+
+    ambig_xlsx = tmp_path / "ambig.xlsx"
+    wb2 = openpyxl.Workbook()
+    ws2 = wb2.active
+    ws2.append(["Параметр", 10, 20])
+    ws2.append([5, "0,5", "0,6"])
+    wb2.save(str(ambig_xlsx))
+
+    out_json = tmp_path / "ambig_out.json"
+    res = runner.invoke(app, ["-i", str(ambig_xlsx), "-o", str(out_json), "--strict"])
+    assert res.exit_code == 1
+    assert out_json.exists()
+    parsed_json = NormDocDocument.model_validate_json(out_json.read_text(encoding="utf-8"))
+    assert parsed_json.source_metadata.requires_manual_review is True
