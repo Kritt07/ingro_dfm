@@ -11,7 +11,13 @@ ROOT = Path(__file__).parents[1] / 'fixtures' / 'normatives'
 MANIFEST = json.loads((ROOT / 'manifest.json').read_text('utf-8'))
 GOLDEN = json.loads((ROOT / 'golden.json').read_text('utf-8'))
 PAGES = {p['id']: p for p in MANIFEST['pages']}
-CONFLICT_PAGES = [f'b4_p{p:04d}' for p in [19,23,28,49,63,69,80,93,97,103,105,108,128,131]]
+# All 31 E01 pages from NORMATIVES_RUN_ERRORS.md, including overlaps with OCR
+# and detection failures. These are inputs, never expected geometry snapshots.
+CONFLICT_PAGES = [f'b{book}_p{page:04d}' for book, pages in {
+    1: [31,47,49,78,112],
+    2: [10,18,20,77,93,103,127,163,173,196,207],
+    4: [19,23,28,49,63,69,74,80,93,97,103,105,108,128,131],
+}.items() for page in pages]
 
 
 def observed_page(page_id):

@@ -1,5 +1,6 @@
 """Reconstruct ruled tables in prepared images; retain uncertain results."""
 from dataclasses import dataclass, field
+from itertools import groupby
 import cv2
 import numpy as np
 import re
@@ -26,6 +27,148 @@ def _anchors(values, tolerance: float = 6.0):
     return [round(float(np.mean(g))) for g in groups]
 
 
+class GridCells(list):
+    """List-compatible cells sharing the detector's axes and diagnostics."""
+
+    def __init__(self, cells, xs, ys, warnings=(), ocr_boxes=None):
+        super().__init__(cells)
+        self.xs, self.ys = xs, ys
+        self.warnings = list(warnings)
+        self.ocr_boxes = ocr_boxes or {}
+
+
+def _cell_anchors(boxes, axis):
+    """Snap slanted borders without ever collapsing a real cell's two sides."""
+    tolerance = max(6., float(np.median([b[axis+2] for b in boxes]))*.15)
+    edges = sorted((value, i) for i, box in enumerate(boxes)
+                   for value in (box[axis], box[axis]+box[axis+2]))
+    groups, owners = [], []
+    for value, coincident in groupby(edges, key=lambda edge: edge[0]):
+        edge_owners = {owner for _, owner in coincident}
+        # Equal coordinates must move together, even when one narrow cell
+        # forces a new cluster; splitting them could create a zero-width slot.
+        if groups and not edge_owners & owners[-1] and value-np.mean(groups[-1]) <= tolerance:
+            groups[-1].extend([value]*len(edge_owners))
+            owners[-1].update(edge_owners)
+        else:
+            groups.append([value]*len(edge_owners))
+            owners.append(edge_owners)
+    return [round(float(np.mean(g))) for g in groups]
+
+
+def _edge_support(mask, coordinate, start, end, *, horizontal):
+    # Ignore intersections at the ends: these do not prove a divider exists.
+    inset = min(5, max(1, (end-start)//4))
+    if horizontal:
+        band = mask[max(0, coordinate-5):coordinate+6, start+inset:end-inset]
+        axis = 0
+    else:
+        band = mask[start+inset:end-inset, max(0, coordinate-5):coordinate+6]
+        axis = 1
+    return float(np.mean(np.any(band > 0, axis=axis))) if band.size else 0.
+
+
+def _grid_cells(contours, horizontal, vertical):
+    """Partition real contour interiors, never their overlapping bounding boxes.
+
+    A broken divider can connect several cells into an L-shaped hole. Its
+    bounding rectangle is not a merged cell. Sample the hole on shared axes,
+    respect surviving dividers, and only export rectangular components.
+    """
+    boxes = [cv2.boundingRect(c) for c in contours]
+    xs = _cell_anchors(boxes, 0)
+    ys = _cell_anchors(boxes, 1)
+    rows, cols = len(ys)-1, len(xs)-1
+    warnings = []
+    if rows < 2 or cols < 2 or rows*cols > 100000:
+        return GridCells([], xs, ys, ['invalid or oversized grid'])
+    labels = np.full((rows, cols), -1, dtype=np.int32)
+    # Different holes of one contour tree cannot own the same interior point.
+    for label, (contour, (x, y, w, h)) in enumerate(zip(contours, boxes)):
+        first_row = max(0, int(np.searchsorted(ys, y))-1)
+        last_row = min(rows, int(np.searchsorted(ys, y+h, side='right')))
+        first_col = max(0, int(np.searchsorted(xs, x))-1)
+        last_col = min(cols, int(np.searchsorted(xs, x+w, side='right')))
+        for r in range(first_row, last_row):
+            cy = (ys[r]+ys[r+1])/2
+            if not y <= cy <= y+h:
+                continue
+            for c in range(first_col, last_col):
+                cx = (xs[c]+xs[c+1])/2
+                if x <= cx <= x+w and cv2.pointPolygonTest(contour, (cx, cy), False) > 0:
+                    labels[r, c] = label
+    h_edges = np.array([[_edge_support(horizontal, y, a, b, horizontal=True)
+                         for a, b in zip(xs, xs[1:])] for y in ys])
+    v_edges = np.array([[_edge_support(vertical, x, a, b, horizontal=False)
+                         for x in xs] for a, b in zip(ys, ys[1:])])
+    # Recover an open cell only with three independently supported sides.
+    for r, c in zip(*np.where(labels < 0)):
+        if min(xs[c+1]-xs[c], ys[r+1]-ys[r]) >= 10 and sum(v > .7 for v in
+                (h_edges[r,c], h_edges[r+1,c], v_edges[r,c], v_edges[r,c+1])) >= 3:
+            labels[r,c] = len(contours) + r*cols+c
+            warnings.append(f'recovered open cell R{r+1}C{c+1}; review borders')
+    seen = set()
+    cells = []
+    ocr_boxes = {}
+    for r in range(rows):
+        for c in range(cols):
+            if labels[r,c] < 0 or (r,c) in seen:
+                continue
+            pending, component = [(r,c)], set()
+            seen.add((r,c))
+            while pending:
+                a,b = pending.pop()
+                component.add((a,b))
+                neighbors = [(a-1,b,h_edges[a,b]), (a+1,b,h_edges[a+1,b]),
+                             (a,b-1,v_edges[a,b]), (a,b+1,v_edges[a,b+1])]
+                for nr,nc,support in neighbors:
+                    if not (0 <= nr < rows and 0 <= nc < cols):
+                        continue
+                    if labels[nr,nc] != labels[r,c] or (nr,nc) in seen:
+                        continue
+                    if support < .15:
+                        seen.add((nr,nc))
+                        pending.append((nr,nc))
+                    elif support < .7:
+                        warnings.append(f'partial divider near R{a+1}C{b+1}; review structure')
+            r0, r1 = min(a for a,b in component), max(a for a,b in component)+1
+            c0, c1 = min(b for a,b in component), max(b for a,b in component)+1
+            rectangular = len(component) == (r1-r0)*(c1-c0)
+            # Connectivity can go around a partial divider. Such a component
+            # must not be exported as a merge across that divider.
+            divided = (np.any(h_edges[r0+1:r1,c0:c1] >= .15) or
+                       np.any(v_edges[r0:r1,c0+1:c1] >= .15))
+            if rectangular and not divided:
+                box = (xs[c0],ys[r0],xs[c1],ys[r1])
+                cells.append(box)
+                label = labels[r,c]
+                if label < len(contours) and np.count_nonzero(labels == label) == len(component):
+                    x,y,w,h = boxes[label]
+                    if cv2.contourArea(contours[label]) >= .9*(w-1)*(h-1):
+                        # The canonical box is for topology. Keep a complete
+                        # rectangular contour's original crop for edge glyphs
+                        # on slightly slanted photographs.
+                        ocr_boxes[box] = (x,y,x+w,y+h)
+                continue
+            warnings.append(f'nonrectangular/broken cell near R{r0+1}C{c0+1}; review structure')
+            # Preserve every covered slot; coalesce only rectangular runs with
+            # no surviving divider. No OCR is performed on the enclosing box.
+            while component:
+                a,b = min(component)
+                end = b+1
+                while (a,end) in component and v_edges[a,end] < .15:
+                    end += 1
+                bottom = a+1
+                while bottom < rows and all((bottom,k) in component and
+                        h_edges[bottom,k] < .15 for k in range(b,end)) and not np.any(
+                            v_edges[bottom,b+1:end] >= .15):
+                    bottom += 1
+                component.difference_update((i,j) for i in range(a,bottom) for j in range(b,end))
+                cells.append((xs[b],ys[a],xs[end],ys[bottom]))
+    return GridCells(sorted(cells, key=lambda b: (b[1],b[0])), xs, ys,
+                     sorted(set(warnings)), ocr_boxes)
+
+
 def detect_grid(image):
     """Find closed cell interiors and remove only long grid strokes for OCR."""
     ink = 255-image
@@ -48,34 +191,15 @@ def detect_grid(image):
             if depth%2:
                 continue
             x, y, w, h = cv2.boundingRect(contour)
-            cells = []
+            cell_contours = []
             for j, child in enumerate(contours):
                 if hierarchy[0][j][3] == index:
                     cx, cy, cw, ch = cv2.boundingRect(child)
                     if cw >= 10 and ch >= 10:
-                        cells.append((cx, cy, cx+cw, cy+ch))
-            if len(cells) >= 3:
-                xs=_anchors([v for c in cells for v in (c[0],c[2])])
-                ys=_anchors([v for c in cells for v in (c[1],c[3])])
-                if len(xs)>=3 and len(ys)>=3:
-                    # A short break in one border can hide a cell from contour
-                    # detection. Recover only unoccupied slots supported by at
-                    # least three actual line segments; never split merged cells.
-                    for ya, yb in zip(ys, ys[1:]):
-                        for xa, xb in zip(xs, xs[1:]):
-                            if any(a <= (xa+xb)/2 <= c and b <= (ya+yb)/2 <= d
-                                   for a,b,c,d in cells):
-                                continue
-                            if min(xb-xa, yb-ya) < 10:
-                                continue
-                            edges = [lines[max(0,ya-5):ya+6,xa:xb],
-                                     lines[max(0,yb-5):yb+6,xa:xb],
-                                     lines[ya:yb,max(0,xa-5):xa+6],
-                                     lines[ya:yb,max(0,xb-5):xb+6]]
-                            support = [np.mean(np.any(e > 0, axis=0 if i < 2 else 1))
-                                       if e.size else 0 for i,e in enumerate(edges)]
-                            if sum(v > .7 for v in support) >= 3:
-                                cells.append((xa,ya,xb,yb))
+                        cell_contours.append(child)
+            if len(cell_contours) >= 3:
+                cells = _grid_cells(cell_contours, horizontal, vertical)
+                if cells:
                     regions.append(((x, y, x+w, y+h), cells))
     clean = image.copy()
     clean[cv2.dilate(lines,np.ones((3,3),np.uint8)) > 0] = 255
@@ -86,16 +210,16 @@ def reconstruct_tables(regions, words: list[OCRWord], clean, threshold=.8):
     """Assign OCR words to cells, retaining blanks and confidence diagnostics."""
     tables, warnings, assigned = [], [], set()
     for table_index, (bbox, cells) in enumerate(regions, 1):
-        xs = _anchors([v for c in cells for v in (c[0], c[2])],
-                      max(6,float(np.median([c[2]-c[0] for c in cells]))*.15))
-        ys = _anchors([v for c in cells for v in (c[1], c[3])],
-                      max(6,float(np.median([c[3]-c[1] for c in cells]))*.15))
+        xs = cells.xs if isinstance(cells, GridCells) else _anchors([v for c in cells for v in (c[0], c[2])])
+        ys = cells.ys if isinstance(cells, GridCells) else _anchors([v for c in cells for v in (c[1], c[3])])
+        warnings.extend(f'Table {table_index}: {w}' for w in getattr(cells, 'warnings', ()))
         rows, cols = len(ys)-1, len(xs)-1
         if rows < 2 or cols < 2 or rows*cols > 100000:
             warnings.append(f'Table {table_index}: invalid or oversized grid')
             continue
         table = OCRTable(bbox, [[None]*cols for _ in range(rows)],
                          [[None]*cols for _ in range(rows)], [[None]*cols for _ in range(rows)])
+        occupied = np.zeros((rows, cols), dtype=bool)
         for box in cells:
             x0, y0, x1, y1 = box
             c0, c1 = [min(range(len(xs)), key=lambda i: abs(xs[i]-v)) for v in (x0,x1)]
@@ -103,10 +227,18 @@ def reconstruct_tables(regions, words: list[OCRWord], clean, threshold=.8):
             if r1 <= r0 or c1 <= c0:
                 warnings.append(f'Table {table_index}: ambiguous cell {box}')
                 continue
+            if np.any(occupied[r0:r1,c0:c1]):
+                warnings.append(f'Table {table_index}: conflicting cell {box}; not overwritten')
+                continue
+            occupied[r0:r1,c0:c1] = True
+            crop_box = getattr(cells, 'ocr_boxes', {}).get(box, box)
+            x0,y0,x1,y1 = crop_box
             matched = []
             for i, word in enumerate(words):
+                if i in assigned:
+                    continue
                 a,b,c,d = word.bbox
-                if x0 <= (a+c)/2 <= x1 and y0 <= (b+d)/2 <= y1:
+                if x0 <= (a+c)/2 < x1 and y0 <= (b+d)/2 < y1:
                     matched.append(word)
                     assigned.add(i)
             matched.sort(key=lambda w: (w.line, w.bbox[0]))
@@ -204,6 +336,8 @@ def recognize_cells(regions, image, engine, *, text_image=None):
     patches=[]
     header_words=[]
     for bbox,cells in regions:
+        crops = getattr(cells, 'ocr_boxes', {})
+        cells = [crops.get(box, box) for box in cells]
         header_bottom=bbox[1]+2*float(np.median([c[3]-c[1] for c in cells])) if cells else bbox[1]
         median_height = float(np.median([c[3]-c[1] for c in cells])) if cells else 0
         median_width = float(np.median([c[2]-c[0] for c in cells])) if cells else 0
