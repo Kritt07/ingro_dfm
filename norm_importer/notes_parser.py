@@ -6,13 +6,14 @@ from typing import List, Optional, Tuple
 from norm_importer.schema import ModifierOperation, NoteCoefficientRule
 
 TEXT_CONDITION_RULES: List[Tuple[str, str, bool | str]] = [
-    (r"\bглух\w*\s+отверст", "is_blind_hole", True),
-    (r"\bглубок\w*\s+отверст", "l_to_d_ratio_gt_3", True),
-    (r"\bтонкостен\w*|\bсварн\w*\s+конструкц", "is_thin_walled", True),
+    (r"\bглух\w*\s+отверст\w*", "is_blind_hole", True),
+    (r"\bсквозн\w*\s+отверст\w*", "is_through_hole", True),
+    (r"\bглубок\w*\s+отверст\w*", "l_to_d_ratio_gt_3", True),
+    (r"\bтонкостен\w*|\bсварн\w*\s+конструкц\w*", "is_thin_walled", True),
     (r"\bс\s+покрыти\w*", "has_coating", True),
     (r"\bбез\s+корк\w*", "without_crust", True),
     (r"\bподжати\w*\s+центр\w*", "with_tailstock_center", True),
-    (r"\bместн\w*\s+подъ[её]мник", "local_hoist", True),
+    (r"\bместн\w*\s+подъ[её]мник\w*", "local_hoist", True),
     (r"\bчугун\w*", "material_group", "cast_iron"),
     (r"\bл[её]гк\w*\s+сплав\w*|\bалюмини\w*", "material_group", "aluminum"),
 ]
@@ -22,13 +23,32 @@ NEGATED_CONDITION_PATTERN = re.compile(
     flags=re.IGNORECASE,
 )
 
+# Единое актуальное определение шаблона мультипликативных коэффициентов (P2-02)
+MUL_PATTERN = re.compile(
+    r"(?:"
+    r"(?:коэффициент\w*|умнож(?:ать|ить)(?:\s+время)?\s+на|применять\s+с|принимать\s+с|принять)\s*(?:[КK][а-яА-Яa-zA-Z0-9_]*\s*=\s*)?|"
+    r"(?<![а-яА-Яa-zA-Z0-9_])[КK](?:_[а-яА-Яa-zA-Z0-9]+|[а-яА-Яa-zA-Z0-9]{0,5})\s*=\s*"
+    r")([^\s;]+)",
+    flags=re.IGNORECASE,
+)
+
+ADD_PATTERN = re.compile(
+    r"(?:добавлять|добавить|прибавлять|прибавить|увеличивать\s+на)\s+([^\s;]+)(?:\s+([а-яА-Яa-zA-Z\-]+))?",
+    flags=re.IGNORECASE,
+)
+
+SUB_PATTERN = re.compile(
+    r"(?:уменьшать\s+на|уменьшить\s+на|вычесть|вычитать)\s+([^\s;]+)(?:\s+([а-яА-Яa-zA-Z\-]+))?",
+    flags=re.IGNORECASE,
+)
+
+OVERRIDE_TIME_PATTERN = re.compile(
+    r"\b(Tvid|Tvu|Ttbl|Твыд|Тву|Ттабл)\s*=\s*([^\s;]+)(?:\s+([а-яА-Яa-zA-Z\-]+))?",
+    flags=re.IGNORECASE,
+)
+
 
 def clean_ocr_numeric_token(raw_value: str) -> str:
-    """
-    Пост-обработка типичных ошибок OCR в числовых ячейках и коэффициентах:
-    - замена букв 'О'/'O' на '0', 'З' на '3', 'Б' на '6', 'I'/'l'/'|' на '1' в числовом окружении;
-    - удаление пробелов и приведение разделителей (',', ';', ':') к '.'.
-    """
     text = raw_value.strip()
     if not text or text in {"-", "–", "—", "null", "None"}:
         return text
@@ -45,7 +65,6 @@ def clean_ocr_numeric_token(raw_value: str) -> str:
 
 
 def clean_ocr_text_block(text: str) -> str:
-    """Склеивает пробелы внутри чисел и исправляет OCR-искажения в числовых токенах текста."""
     collapsed = re.sub(
         r"(?<=[\dОOоoЗБIl|])\s*([,.;:])\s*(?=[\dОOоoЗБIl|])",
         ".",
@@ -63,7 +82,6 @@ def clean_ocr_text_block(text: str) -> str:
 
 
 def _parse_strict_number(raw_token: str) -> Optional[float]:
-    """Проверяет числовой фрагмент целиком; при невосстановимом или оборванном токене возвращает None."""
     cleaned_token = raw_token.rstrip(".;:)")
     fixed = clean_ocr_numeric_token(cleaned_token)
     if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", fixed):
@@ -72,7 +90,6 @@ def _parse_strict_number(raw_token: str) -> Optional[float]:
 
 
 def _convert_time_to_card_unit(value: float, unit_token: str, result_unit: str) -> Optional[float]:
-    """Переводит поправку времени в единицу измерения карты ('min' или 'hour')."""
     u = unit_token.strip().lower().rstrip(".")
     if re.fullmatch(r"(?:с|сек|секунд\w*)", u):
         minutes = value / 60.0
@@ -92,8 +109,7 @@ def _convert_time_to_card_unit(value: float, unit_token: str, result_unit: str) 
 
 def _detect_condition(line: str, fallback_idx: int) -> Tuple[str, bool | str, Optional[str]]:
     """
-    Определяет условие срабатывания примечания.
-    Учитывает отрицания (B14) и составные условия (B15).
+    Определяет условие срабатывания примечания без молчаливой потери составных условий (P2-02, B14, B15).
     """
     lower = line.lower()
 
@@ -141,6 +157,28 @@ def _detect_condition(line: str, fallback_idx: int) -> Tuple[str, bool | str, Op
         else:
             matched_conditions.append(("l_to_d_custom", f"L{op}{val}D"))
 
+    depth_over_to = re.search(
+        r"глубин\w*[^\d]{0,18}(?:св(?:ыше|\.)?|от)\s*(\d+(?:[.,]\d+)?)\s*до\s*(\d+(?:[.,]\d+)?)\s*(?:мм)?",
+        lower,
+    )
+    depth_dash = re.search(
+        r"глубин\w*[^\d]{0,18}(\d+(?:[.,]\d+)?)\s*(?:\.\.\.|\.\.|-|–|—)\s*(\d+(?:[.,]\d+)?)\s*(?:мм)?",
+        lower,
+    )
+    if depth_over_to:
+        d1 = depth_over_to.group(1).replace(",", ".")
+        d2 = depth_over_to.group(2).replace(",", ".")
+        matched_conditions.append(("depth_mm_range", f"{d1}-{d2}"))
+    elif depth_dash:
+        d1 = depth_dash.group(1).replace(",", ".")
+        d2 = depth_dash.group(2).replace(",", ".")
+        matched_conditions.append(("depth_mm_range", f"{d1}-{d2}"))
+
+    # Имя коэффициента не задаёт условие его применения.
+    if re.search(r"нежёстк\w*|нежестк\w*", lower):
+        if ("is_non_rigid", True) not in matched_conditions:
+            matched_conditions.append(("is_non_rigid", True))
+
     for pattern, key, val in TEXT_CONDITION_RULES:
         if key.startswith("l_to_d_") and (ld_bilateral or ld_mult):
             continue
@@ -148,8 +186,15 @@ def _detect_condition(line: str, fallback_idx: int) -> Tuple[str, bool | str, Op
             if (key, val) not in matched_conditions:
                 matched_conditions.append((key, val))
 
+    if re.search(r"\b(?:иначе|в\s+остальных\s+случаях|при\s+допуске)\b", lower):
+        return (
+            f"branch_condition_{fallback_idx}",
+            line,
+            f"Условие ветви/допуска требует ручной проверки: '{line}'.",
+        )
+
     if len(matched_conditions) == 1:
-        k, v = matched_conditions[0]
+        k, v = matched_conditions.pop(0)
         warn = (
             f"Нестандартное ограничение L/D ({v}) сохранено как пользовательское условие."
             if k == "l_to_d_custom"
@@ -165,54 +210,41 @@ def _detect_condition(line: str, fallback_idx: int) -> Tuple[str, bool | str, Op
             f"Обнаружено составное условие ({serialized}); проверьте применимость всех признаков: {line}",
         )
 
+    if re.search(r"\b(?:при|для|если|в\s+случае)\b", lower):
+        return (
+            f"unparsed_condition_{fallback_idx}",
+            line,
+            f"Неподдержанное условие примечания сохранено для ручной проверки: '{line}'.",
+        )
+
     return f"custom_condition_{fallback_idx}", True, None
 
 
 def _detect_target_variable(line: str) -> str:
     lower = line.lower()
-    if "установ" in lower or "t_ву" in lower or "tvu" in lower:
+    if "установ" in lower or "t_ву" in lower or "tvu" in lower or "тву" in lower:
         return "Tvu"
-    if "выдерж" in lower or "tvid" in lower:
+    if "выдерж" in lower or "tvid" in lower or "твыд" in lower:
         return "Tvid"
     return "Ttbl"
 
 
 def _split_note_clauses(line: str) -> List[str]:
-    """
-    Разбивает сложный абзац примечания на независимые смысловые клаузы
-    (по ';' или перед новым условием вида ', при ...'), чтобы привязать каждый коэффициент к своему условию.
-    """
     parts = [p.strip() for p in line.split(";") if p.strip()]
     clauses: List[str] = []
     for part in parts:
-        sub_parts = re.split(r",\s*(?=при\s+)", part, flags=re.IGNORECASE)
+        sub_parts = re.split(r",\s*(?=при\s+|для\s+|иначе\b|в\s+остальных\b)", part, flags=re.IGNORECASE)
         clauses.extend(sp.strip() for sp in sub_parts if sp.strip())
     return clauses
-
-
-MUL_PATTERN = re.compile(
-    r"(?:(?:коэффициент\w*|умножать\s+на|применять\s+с)\s*(?:[КK]\s*=\s*)?|\b[КK]\s*=\s*)([^\s;]+)",
-    flags=re.IGNORECASE,
-)
-
-ADD_PATTERN = re.compile(
-    r"(?:добавлять|прибавлять|прибавить|увеличивать\s+на)\s+([^\s;]+)(?:\s+([а-яА-Яa-zA-Z\-]+))?",
-    flags=re.IGNORECASE,
-)
-
-SUB_PATTERN = re.compile(
-    r"(?:уменьшать\s+на|вычесть|вычитать)\s+([^\s;]+)(?:\s+([а-яА-Яa-zA-Z\-]+))?",
-    flags=re.IGNORECASE,
-)
 
 
 def _extract_clause_actions(
     clause: str,
     result_unit: str,
     warnings: List[str],
-) -> List[Tuple[ModifierOperation, float]]:
-    """Извлекает все последовательные действия (умножение, добавление, вычитание) в порядке их следования (B16)."""
-    actions_with_pos: List[Tuple[int, ModifierOperation, float]] = []
+) -> List[Tuple[ModifierOperation, float, Optional[str]]]:
+    """Извлекает последовательные действия (multiply, add, subtract, override Tvid/Tvu) в порядке следования."""
+    actions_with_pos: List[Tuple[int, ModifierOperation, float, Optional[str]]] = []
 
     for m in MUL_PATTERN.finditer(clause):
         raw_num = m.group(1)
@@ -222,7 +254,7 @@ def _extract_clause_actions(
                 f"Неоднозначное или повреждённое значение коэффициента '{raw_num}' в примечании: {clause}"
             )
             continue
-        actions_with_pos.append((m.start(), ModifierOperation.MULTIPLY, parsed_num))
+        actions_with_pos.append((m.start(), ModifierOperation.MULTIPLY, parsed_num, None))
 
     for is_add, pattern in ((True, ADD_PATTERN), (False, SUB_PATTERN)):
         for m in pattern.finditer(clause):
@@ -242,20 +274,41 @@ def _extract_clause_actions(
                 warnings.append(f"Неизвестная единица времени '{raw_unit}' в примечании: {clause}")
                 continue
             op = ModifierOperation.ADD if is_add else ModifierOperation.SUBTRACT
-            actions_with_pos.append((m.start(), op, converted))
+            actions_with_pos.append((m.start(), op, converted, None))
+
+    # Прямое присваивание Tvid = 0,05 мин или Tvid = 0
+    for m in OVERRIDE_TIME_PATTERN.finditer(clause):
+        var_raw = m.group(1).lower()
+        raw_num = m.group(2)
+        raw_unit = m.group(3) or ""
+        parsed_num = _parse_strict_number(raw_num)
+        if parsed_num is None:
+            warnings.append(f"Неоднозначное значение переменной '{raw_num}' в примечании: {clause}")
+            continue
+
+        target_var = "Tvid" if "vid" in var_raw or "выд" in var_raw else ("Tvu" if "vu" in var_raw or "ву" in var_raw else "Ttbl")
+
+        if parsed_num == 0.0 and not raw_unit:
+            converted = 0.0
+        elif not raw_unit:
+            warnings.append(f"Не указана единица измерения времени для '{m.group(1)} = {raw_num}' в примечании: {clause}")
+            continue
+        else:
+            converted = _convert_time_to_card_unit(parsed_num, raw_unit, result_unit)
+            if converted is None:
+                warnings.append(f"Неизвестная единица времени '{raw_unit}' в примечании: {clause}")
+                continue
+
+        actions_with_pos.append((m.start(), ModifierOperation.OVERRIDE, converted, target_var))
 
     actions_with_pos.sort(key=lambda item: item[0])
-    return [(op, val) for _, op, val in actions_with_pos]
+    return [(op, val, tvar) for _, op, val, tvar in actions_with_pos]
 
 
 def parse_notes_with_diagnostics(
     notes_lines: List[str],
     result_unit: str = "min",
 ) -> Tuple[List[NoteCoefficientRule], List[str]]:
-    """
-    Разбирает примечания в структурированные правила NoteCoefficientRule
-    и возвращает кортеж (rules, warnings).
-    """
     rules: List[NoteCoefficientRule] = []
     warnings: List[str] = []
     rule_idx = 0
@@ -274,9 +327,9 @@ def parse_notes_with_diagnostics(
             cond_key, cond_val, cond_warn = _detect_condition(clause, rule_idx + 1)
             if cond_warn:
                 warnings.append(cond_warn)
-            target_var = _detect_target_variable(clause)
+            default_target_var = _detect_target_variable(clause)
 
-            for op, factor in actions:
+            for op, factor, explicit_target in actions:
                 rule_idx += 1
                 rules.append(
                     NoteCoefficientRule(
@@ -285,7 +338,7 @@ def parse_notes_with_diagnostics(
                         condition_key=cond_key,
                         condition_value=cond_val,
                         modifier_operation=op,
-                        target_variable=target_var,
+                        target_variable=explicit_target or default_target_var,
                         factor=factor,
                     )
                 )
@@ -297,6 +350,5 @@ def parse_notes_to_rules(
     notes_lines: List[str],
     result_unit: str = "min",
 ) -> List[NoteCoefficientRule]:
-    """Обратно совместимая обёртка: возвращает только список правил."""
     rules, _ = parse_notes_with_diagnostics(notes_lines, result_unit=result_unit)
     return rules
