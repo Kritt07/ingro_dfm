@@ -6,3 +6,4 @@ __pycache__/
 .ocr_models/
 reports/normatives/
 reports/
+tmp

@@ -5,6 +5,27 @@ from normdoc2json.image_io import ImagePage
 from normdoc2json.ocr_engine import OCRWord
 from normdoc2json.ocr_tables import GridCells, detect_grid, reconstruct_tables, recognize_cells
 from normdoc2json.preprocessing import orient_page
+from normdoc2json.partial_tables import split_aligned_rows
+
+
+def test_aligned_numeric_lines_split_tall_inferred_row():
+    image = np.full((240,400),255,np.uint8)
+    xs = [0,100,200,300,400]
+    for x in (10,110,210,310):
+        cv2.putText(image,'8,5',(x,80),0,.8,0,2)
+        cv2.putText(image,'11,0',(x,112),0,.8,0,2)
+    ys = split_aligned_rows(image,xs,[0,40,160,200,240])
+    assert len(ys)==6
+    assert 80 <= ys[2] <= 96
+    assert all(type(y) is int for y in ys)
+
+
+def test_multiline_label_in_one_column_does_not_split_row():
+    image = np.full((240,400),255,np.uint8)
+    for y in (80,112):
+        cv2.putText(image,'label',(5,y),0,.7,0,2)
+    ys = [0,40,160,200,240]
+    assert split_aligned_rows(image,[0,100,200,300,400],ys)==ys
 
 
 def open_table(image, top=300):

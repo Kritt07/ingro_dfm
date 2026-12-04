@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 import re
 from .ocr_engine import OCRWord
+from .numeric_ocr import glyph_height, refine_numeric_cells
 
 
 @dataclass
@@ -269,7 +270,9 @@ def detect_grid(image):
                                            sorted({v for c in upper for v in (c[1],c[3])}))))
         regions = [r for i,r in enumerate(regions) if i not in overlaps] + retained
         cells = candidate_cells
-        crops = {c:(c[0]+4,c[1]+3,c[2]-4,c[3]-3) for c in cells
+        # These horizontal boundaries are whitespace estimates, not ink rules.
+        # An inset can cut the first digit or comma in tightly spaced rows.
+        crops = {c:(c[0]+4,c[1],c[2]-4,c[3]) for c in cells
                  if c[2]-c[0]>16 and c[3]-c[1]>12}
         regions.append((bbox,GridCells(cells,xs,ys,['Body rows inferred from aligned text; review structure'],
                                       crops,body_only=True)))
@@ -407,8 +410,9 @@ def clean_header_crop(crop):
 def recognize_cells(regions, image, engine, *, text_image=None):
     """OCR a packed strip of cell interiors in one engine call, retaining coordinates."""
     patches=[]
+    records=[]
     header_words=[]
-    for bbox,cells in regions:
+    for region_index, (bbox,cells) in enumerate(regions):
         crops = getattr(cells, 'ocr_boxes', {})
         body_only = getattr(cells, 'body_only', False)
         cells = [crops.get(box, box) for box in cells]
@@ -493,13 +497,16 @@ def recognize_cells(regions, image, engine, *, text_image=None):
                          round(x0+left+(c-20)/scale),round(y0+top+(d-20)/scale)),
                         min(word.confidence, .79) if disagreement else word.confidence,word.line))
                 continue
-            scale=min(1.,60/patch.shape[0])
+            # Preserve multi-line glyph resolution instead of squeezing the
+            # complete cell (possibly several lines) into sixty pixels.
+            scale=min(1.,60/max(1.,glyph_height(patch)))
             patch=cv2.resize(patch,None,fx=scale,fy=scale)
             patches.append((patch,x0+margin+left,y0+margin+top,scale))
+            records.append((region_index, (x0,y0,x1,y1)))
     if not patches:
         return header_words
     width=max(p[0].shape[1] for p in patches)+40
-    result=list(header_words)
+    readings=[[] for _ in patches]
     recognized=set()
     # Tesseract rejects a side >=32767 even below the pixel-area limit.
     # Process bounded strips and keep placement indices across every batch.
@@ -527,7 +534,7 @@ def recognize_cells(regions, image, engine, *, text_image=None):
             for index,top,bottom,x,y,scale in placements:
                 if top <= (b+d)/2 <= bottom:
                     recognized.add(index)
-                    result.append(OCRWord(word.text,(round(x+(a-20)/scale),round(y+(b-top)/scale),
+                    readings[index].append(OCRWord(word.text,(round(x+(a-20)/scale),round(y+(b-top)/scale),
                         round(x+(c-20)/scale),round(y+(d-top)/scale)),word.confidence,(index,*word.line[1:])))
                     break
     for index,(patch,x,y,scale) in enumerate(patches):
@@ -536,6 +543,7 @@ def recognize_cells(regions, image, engine, *, text_image=None):
         padded=np.pad(patch,20,constant_values=255)
         for word in engine.recognize(padded,psm=7):
             a,b,c,d=word.bbox
-            result.append(OCRWord(word.text,(round(x+(a-20)/scale),round(y+(b-20)/scale),
+            readings[index].append(OCRWord(word.text,(round(x+(a-20)/scale),round(y+(b-20)/scale),
                 round(x+(c-20)/scale),round(y+(d-20)/scale)),word.confidence,(100000+index,1,1)))
-    return result
+    readings=refine_numeric_cells(records,readings,image,text_image,engine)
+    return header_words + [word for words in readings for word in words]

@@ -35,3 +35,69 @@ def test_power_group_header_is_not_restored_into_numeric_values(monkeypatch):
     assert [190.,96.,48.,1.04] in rows
     assert [150.,190.,38.,.52] in rows
     assert not any('semantic conversion failed' in w for w in document.source_metadata.warnings)
+
+
+def test_internal_headers_stay_with_their_table():
+    tables = [OCRTable((0, y, 100, y + 100),
+                      [['Фрезерование', 'Фрезерование'],
+                       [f'Карта{number}', f'Карта{number}'],
+                       ['Размер', 'Время'], ['1', '2'],
+                       ['см. карту 99', None]], [], [],
+                      [(1, 1, 1, 2), (2, 1, 2, 2)])
+              for y, number in [(0, 26), (200, 22)]]
+    page = OCRPage('cards.png', 1, tables)
+    for table, number in zip(tables, [26, 22]):
+        assert table_header_lines(page, table) == ['Фрезерование', f'Карта{number}']
+
+
+def test_internal_title_reaches_final_card(monkeypatch):
+    table = OCRTable((0, 0, 100, 100),
+                     [['Карта26', 'Карта26'], ['Размер', 'Время, мин'],
+                      ['1', '2'], ['2', '3']], [], [], [(1, 1, 1, 2)])
+    page = OCRPage('card.png', 1, [table])
+    monkeypatch.setattr('normdoc2json.ocr.iter_ocr_pages', lambda *a, **k: iter([page]))
+    document = ocr_document('card.png')
+    assert document.cards[0].card_id == 'CARD_CARD_26_P1_T1'
+    assert document.cards[0].card_title == 'Карта26'
+
+
+def test_reference_is_not_a_title():
+    table = OCRTable((0, 0, 100, 100),
+                     [['См. Карта 99', None], ['Размер', 'Время'], ['1', '2']], [], [])
+    assert table_header_lines(OCRPage('card.png', 1, [table]), table) == []
+
+
+def test_json_word_line_is_accepted():
+    from normdoc2json.ocr_engine import OCRWord
+    from normdoc2json.table_context import ocr_text_lines
+
+    words = [OCRWord('Карта', [0, 0, 40, 10], .99, [1, 1, 1]),
+             OCRWord('26', [45, 0, 60, 10], .99, [1, 1, 1])]
+    assert [line.text for line in ocr_text_lines(words)] == ['Карта 26']
+
+
+def test_header_in_open_border_above_cells():
+    from normdoc2json.ocr_engine import OCRWord
+    table = OCRTable((0, 0, 200, 200), [['Размер', 'Время'], ['1', '2']],
+                     [[(0, 80, 100, 100), (100, 80, 200, 100)],
+                      [(0, 100, 100, 200), (100, 100, 200, 200)]], [])
+    words = [OCRWord('КАРТА 16', (100, 20, 180, 30), .99, (1, 1, 1)),
+             OCRWord('Диаметр прутка 26–40 мм', (10, 40, 190, 50), .99, (1, 1, 2)),
+             OCRWord('см. карту 99', (10, 120, 90, 130), .99, (1, 1, 3))]
+    page = OCRPage('card.png', 1, [table], words)
+    assert table_header_lines(page, table) == ['КАРТА 16', 'Диаметр прутка 26–40 мм']
+
+
+def test_conditions_below_internal_card_number():
+    table = OCRTable((0, 0, 100, 100),
+                     [['Карта17', None], ['Для стали', None],
+                      ['Размер', 'Время'], ['1', '2']], [], [])
+    assert table_header_lines(OCRPage('card.png', 1, [table]), table) == ['Карта17', 'Для стали']
+
+
+def test_real_open_border_header_reaches_parser():
+    from norm_importer.header_parser import parse_card_header
+    page = observed_page('b1_p0151_header')
+    header = parse_card_header(table_header_lines(page, page.tables[0]))
+    # Manually checked against page 151; the stored OCR is only input evidence.
+    assert header.card_id == 'DOC_CARD_16'
