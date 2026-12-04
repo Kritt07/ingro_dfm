@@ -174,10 +174,8 @@ def _detect_condition(line: str, fallback_idx: int) -> Tuple[str, bool | str, Op
         d2 = depth_dash.group(2).replace(",", ".")
         matched_conditions.append(("depth_mm_range", f"{d1}-{d2}"))
 
-    if re.search(r"\bкгл\b", lower) and not re.search(r"\bсквозн\w*", lower):
-        if ("is_blind_hole", True) not in matched_conditions:
-            matched_conditions.append(("is_blind_hole", True))
-    if re.search(r"\bкж\b|нежёстк\w*|нежестк\w*", lower):
+    # Имя коэффициента не задаёт условие его применения.
+    if re.search(r"нежёстк\w*|нежестк\w*", lower):
         if ("is_non_rigid", True) not in matched_conditions:
             matched_conditions.append(("is_non_rigid", True))
 

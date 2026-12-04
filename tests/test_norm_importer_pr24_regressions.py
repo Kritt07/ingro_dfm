@@ -41,7 +41,7 @@ def _make_clean_card36(values_matrix=None, rows_range=None, cols_range=None, row
                 table_grid=TableGrid(
                     row_param_name="diameter_d_mm",
                     row_condition=row_cond,
-                    col_param_name="allowance_t_mm",
+                    col_param_name="length_l_mm",
                     col_condition=AxisCondition.UP_TO,
                     rows_range=rows_range or [20.0],
                     cols_range=cols_range or [50.0],
@@ -53,7 +53,7 @@ def _make_clean_card36(values_matrix=None, rows_range=None, cols_range=None, row
 
 
 def test_pr24_1_adapter_compatible_with_calc_engine_lookup():
-    """PR24-1: адаптер возвращает строки с D_max и times [{'t_max', 'T'}], совместимые с _lookup_k36."""
+    """PR24-1: D/L передаются в D_max и times, выбираемые ядром по длине."""
     from calc_engine.cbnt_auto_filter import _lookup_k36
 
     doc = _make_clean_card36(values_matrix=[[0.5]], rows_range=[20.0], cols_range=[50.0])
@@ -65,9 +65,10 @@ def test_pr24_1_adapter_compatible_with_calc_engine_lookup():
 
 
 def test_pr24_2_axis_ranges_and_conditions_strict_handling():
-    """PR24-2: '5-10' -> [10.0] (не -10.0), 'row_3' и condition='over' отклоняются без подтверждения."""
-    assert _extract_numeric_axis(["5-10"], AxisCondition.UP_TO) == [10.0]
-    assert _extract_numeric_axis(["5–10"], AxisCondition.UP_TO) == [10.0]
+    """Интервалы нельзя сворачивать до верхней границы без потери области применения."""
+    for label in ("5-10", "5–10"):
+        with pytest.raises(UnsafeNormDocumentError):
+            _extract_numeric_axis([label], AxisCondition.UP_TO)
 
     with pytest.raises(UnsafeNormDocumentError):
         _extract_numeric_axis(["row_3"], AxisCondition.UP_TO)
@@ -127,6 +128,7 @@ def test_pr24_no_duplicate_warnings_and_api_equals_cli(tmp_path: Path):
     xlsx_path = tmp_path / "no_dups.xlsx"
     wb = openpyxl.Workbook()
     ws = wb.active
+    assert ws is not None
     ws.title = "Карта 10"
     ws.append(["Параметр", 10, 20])
     ws.append([5, "0,5", "0,6"])

@@ -111,6 +111,7 @@ def test_p2_01_p2_04_xlsx_warnings_no_duplicates_and_strict_exit(tmp_path: Path)
     xlsx_path = tmp_path / "ambig_sheet.xlsx"
     wb = openpyxl.Workbook()
     ws = wb.active
+    assert ws is not None
     ws.title = "Карта 36"
     ws.append(["Неизвестная ось", 10, 20])
     ws.append([5, "0,5", "0,6"])
@@ -145,10 +146,10 @@ def test_p2_05_core_adapter_handoff_and_safety_guards():
                 table_grid=TableGrid(
                     row_param_name="diameter_d_mm",
                     row_condition=AxisCondition.UP_TO,
-                    col_param_name="allowance_t_mm",
+                    col_param_name="length_l_mm",
                     col_condition=AxisCondition.UP_TO,
                     rows_range=[20.0, 40.0],
-                    cols_range=[2.0, 5.0],
+                    cols_range=[25.0, 50.0],
                     values_matrix=[
                         [0.42, 0.55],
                         [0.61, 0.78],
@@ -161,8 +162,8 @@ def test_p2_05_core_adapter_handoff_and_safety_guards():
     adapted = adapt_norm_doc_for_calc_engine(clean_doc)
     assert "karta36" in adapted
     # Проверяем, что расчётное ядро использует именно импортированные значения (0.42 и 0.78)
-    assert _lookup_k36(adapted, 15, 1.5, 1) == 0.42
-    assert _lookup_k36(adapted, 35, 4.0, 1) == 0.78
+    assert _lookup_k36(adapted, 15, 20, 1) == 0.42
+    assert _lookup_k36(adapted, 35, 40, 1) == 0.78
 
     # Запрет автоматического расчёта при requires_manual_review=True
     unreviewed_doc = clean_doc.model_copy(deep=True)
