@@ -166,7 +166,47 @@ def recover_bodies(image):
         ys = [max(0, round(merged[0][0]-median*.25))]
         ys += [round((b+c)/2) for (_,b),(c,_) in zip(merged,merged[1:])]
         ys += [min(height,round(merged[-1][1]+median*.25))]
+        ys = split_aligned_rows(image, xs, ys)
         if len(ys)*len(xs) > 100000:
             continue
         result.append(((xs[0],ys[0],xs[-1],ys[-1]),xs,ys))
     return result
+
+
+def split_aligned_rows(image, xs, ys):
+    """Split tall inferred rows only when multiple columns show separate lines.
+
+    Pixel projections can join adjacent text lines through noise or broken
+    vertical rules. Independent compact glyphs supply a second geometric vote.
+    """
+    pitch = float(np.median(np.diff(ys)))
+    cuts = []
+    for top,bottom in zip(ys,ys[1:]):
+        if bottom-top < pitch*1.5:
+            continue
+        evidence = []
+        for column,(left,right) in enumerate(zip(xs,xs[1:])):
+            inset = max(4,round((right-left)*.06))
+            crop = (image[top:bottom,left+inset:right-inset] < 128).astype(np.uint8)
+            if not crop.size:
+                continue
+            _,_,stats,_ = cv2.connectedComponentsWithStats(crop)
+            for x,y,w,h,area in stats[1:]:
+                if 8 <= h <= min(70,pitch*.85) and 2 <= w <= 2*h and area >= 10:
+                    evidence.append((top+y,top+y+h,column))
+        if not evidence:
+            continue
+        glyph = float(np.median([b-a for a,b,c in evidence]))
+        groups = []
+        for item in sorted(evidence,key=lambda s:(s[0]+s[1])/2):
+            center = (item[0]+item[1])/2
+            if groups and center-np.median([(a+b)/2 for a,b,c in groups[-1]]) < glyph*.5:
+                groups[-1].append(item)
+            else:
+                groups.append([item])
+        bands = [(min(a for a,b,c in g),max(b for a,b,c in g)) for g in groups
+                 if len({c for a,b,c in g}) >= max(3,round((len(xs)-1)*.35))]
+        for (_,a),(b,_) in zip(bands,bands[1:]):
+            if b-a >= 0:
+                cuts.append(int((a+b)//2))
+    return sorted(set(ys+cuts))
