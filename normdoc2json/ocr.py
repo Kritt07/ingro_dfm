@@ -9,7 +9,7 @@ import numpy as np
 import pymupdf
 from PIL import Image, ImageDraw
 from .image_io import ImagePage, iter_image_pages
-from .preprocessing import preprocess_page
+from .preprocessing import preprocess_page, orient_page
 from .ocr_engine import TesseractEngine, OCRWord
 from .ocr_tables import OCRTable, detect_grid, reconstruct_tables, recognize_cells
 from .rectification import rectify_table_plane
@@ -27,6 +27,7 @@ class OCRPage:
     blocks: list[OCRWord] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     confidence: float | None = None
+    image_shape: tuple[int, int] | None = None
 
     @property
     def requires_manual_review(self):
@@ -66,10 +67,12 @@ def iter_ocr_pages(path, *, lang='rus+eng', engine=None, debug_dir=None,
         if isinstance(engine, TesseractEngine) and engine.header_lang is None:
             result.warnings.append('Extended header OCR unavailable; install Latin with normdoc2json.setup_ocr')
         try:
+            page = orient_page(page, engine)
             rectified = rectify_table_plane(page)
             prepared = preprocess_page(rectified,max_pixels=max_pixels,deskew=rectified is page)
             result.warnings.extend(prepared.warnings)
             if prepared.image is not None:
+                result.image_shape = prepared.image.shape
                 regions, clean = detect_grid(prepared.image)
                 try:
                     words = engine.recognize(clean)
@@ -79,8 +82,8 @@ def iter_ocr_pages(path, *, lang='rus+eng', engine=None, debug_dir=None,
                 outside=[]
                 for word in words:
                     a,b,c,d=word.bbox
-                    if not any(x0<=(a+c)/2<=x1 and y0<=(b+d)/2<=y1
-                               for (x0,y0,x1,y1),_ in regions):
+                    if not any(x0<=(a+c)/2<x1 and y0<=(b+d)/2<y1
+                               for _,cells in regions for x0,y0,x1,y1 in cells):
                         outside.append(word)
                 result.blocks=outside
                 words=list(outside)

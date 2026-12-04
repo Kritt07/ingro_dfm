@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import pytest
 from normdoc2json.ocr_engine import OCRWord
 from normdoc2json.ocr_tables import detect_grid, reconstruct_tables
 
@@ -69,3 +70,88 @@ def test_minimal_merged_table():
     assert tables[0].values==[['Header','Header'],['5','0,28']]
     assert tables[0].merged_ranges==[(1,1,1,2)]
     assert not warnings
+
+
+@pytest.mark.parametrize('l_shaped', [False, True])
+def test_broken_dividers_do_not_create_overlapping_enclosing_cells(l_shaped):
+    image = np.full((450,450),255,np.uint8)
+    for p in (50,150,250,350):
+        cv2.line(image,(50,p),(350,p),0,2)
+        cv2.line(image,(p,50),(p,350),0,2)
+    # Three ordinary cells become one L-shaped contour. Both separators still
+    # have substantial evidence; the bottom/right neighbors must survive.
+    image[90:110,147:154] = 255
+    if l_shaped:
+        image[147:154,190:210] = 255
+    regions, clean = detect_grid(image)
+    words = [OCRWord(str(r*3+c),(80+100*c,80+100*r,100+100*c,100+100*r),1,(r,c,1))
+             for r in range(3) for c in range(3)]
+    tables, outside, _ = reconstruct_tables(regions,words,clean)
+    assert len(tables) == 1
+    assert tables[0].values == [['0','1','2'],['3','4','5'],['6','7','8']]
+    assert not tables[0].merged_ranges
+    assert not outside
+    boxes = regions[0][1]
+    for i,a in enumerate(boxes):
+        for b in boxes[i+1:]:
+            assert min(a[2],b[2]) <= max(a[0],b[0]) or min(a[3],b[3]) <= max(a[1],b[1])
+
+
+def test_narrow_row_is_not_collapsed_by_large_neighboring_cells():
+    image = np.full((550,450),255,np.uint8)
+    for y in (50,200,215,365,515):
+        cv2.line(image,(50,y),(350,y),0,2)
+    for x in (50,200,350):
+        cv2.line(image,(x,50),(x,515),0,2)
+    regions,clean = detect_grid(image)
+    tables,_,_ = reconstruct_tables(regions,[],clean)
+    assert len(tables) == 1
+    assert len(tables[0].values) == 4
+    assert not tables[0].merged_ranges
+
+
+def test_conflicting_input_cannot_overwrite_existing_cell():
+    clean = np.full((300,300),255,np.uint8)
+    regions = [((0,0,200,200),[(0,0,100,100),(100,0,200,100),
+                              (0,100,100,200),(100,100,200,200),(0,0,200,200)])]
+    words = [OCRWord('A',(20,20,40,40),1,(1,1,1)),
+             OCRWord('B',(120,120,140,140),1,(2,1,1))]
+    tables,_,warnings = reconstruct_tables(regions,words,clean)
+    assert tables[0].values == [['A',None],[None,'B']]
+    assert not tables[0].merged_ranges
+    assert any('conflicting cell' in w and 'not overwritten' in w for w in warnings)
+
+
+def test_vertical_merge_preserves_all_values_and_geometry():
+    image = np.full((450,450),255,np.uint8)
+    for x in (50,150,250,350):
+        cv2.line(image,(x,50),(x,350),0,2)
+    for y in (50,150,250,350):
+        cv2.line(image,(150 if y==150 else 50,y),(350,y),0,2)
+    regions,clean = detect_grid(image)
+    words = [OCRWord('shared',(80,80,100,100),1,(1,1,1)),
+             OCRWord('right',(180,180,200,200),1,(2,1,1))]
+    tables,_,warnings = reconstruct_tables(regions,words,clean)
+    table = tables[0]
+    assert table.merged_ranges == [(1,1,2,1)]
+    assert table.values == [['shared',None,None],['shared','right',None],[None,None,None]]
+    assert table.cell_bboxes[0][0] == table.cell_bboxes[1][0]
+    assert not warnings
+
+
+def test_boundary_word_is_owned_once():
+    regions = [((0,0,200,200),[(0,0,100,100),(100,0,200,100),
+                              (0,100,100,200),(100,100,200,200)])]
+    word = OCRWord('edge',(90,20,110,40),1,(1,1,1))
+    tables,outside,_ = reconstruct_tables(regions,[word],np.full((200,200),255,np.uint8))
+    assert tables[0].values == [[None,'edge'],[None,None]]
+    assert not outside
+
+
+def test_coincident_edges_cannot_split_into_duplicate_anchors():
+    from normdoc2json.ocr_tables import _cell_anchors
+    # Many wide cells share the far side of a narrow cell. Their multiplicity
+    # must not drag its two sides into the same rounded coordinate.
+    boxes = [(65, i*100, 150, 100) for i in range(100)] + [(200,10000,15,100)]
+    assert _cell_anchors(boxes, 0) == [65,200,215]
+    assert _cell_anchors(list(reversed(boxes)), 0) == [65,200,215]

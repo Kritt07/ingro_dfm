@@ -124,3 +124,9 @@ Running the snippet prints the labour time, the technological level, any DFM rul
 Для интервальных **ячеек значений** требуется явный `range_policy="min"`,
 `"max"` или `"mid"`; интервальные **оси** по-прежнему отклоняются.
 
+
+Регрессионная выборка из четырёх реальных методичек, команды тестирования
+и сравнение прогресса: [tests/normatives/README.md](tests/normatives/README.md).
+В ней известные ошибки проверяются обычными падающими тестами, а полный OCR
+включается отдельно через `INGRO_RUN_NORMATIVES_OCR=1`.
+
