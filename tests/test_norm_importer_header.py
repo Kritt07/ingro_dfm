@@ -104,7 +104,7 @@ def test_ld_ratio_equality_is_preserved():
         assert parsed.applicability.extra_params["ld_ratio"] == expected
 
 def test_xlsx_header_and_formula_integration(tmp_path: Path):
-    """P2-01: XLSX с одной заданной осью (столбцы '25 50' без имени оси) сохраняет данные и ставит manual_review."""
+    """P2-01: XLSX с одной заданной осью (столбцы '25 50' без имени оси) сохраняет данные и ставит manual_review=True."""
     xlsx_path = tmp_path / "sample.xlsx"
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -112,7 +112,6 @@ def test_xlsx_header_and_formula_integration(tmp_path: Path):
 
     ws.append(["Материал: Сталь 170...210 HB, резец Т15К6, Ra 2,5, 9...8 квалитет, 3<L/D<=10"])
     ws.append(["Формула: T = Ttbl * Ktv"])
-
     ws.append(["Диаметр D, мм", 25, 50])
     ws.append([20, "0,85", "0,90"])
     ws.append([30, "0,92", "0,97"])
@@ -134,8 +133,8 @@ def test_xlsx_header_and_formula_integration(tmp_path: Path):
     assert card.table_grid.values_matrix == [[0.85, 0.90], [0.92, 0.97]]
 
 
-def test_xlsx_two_explicit_axes_no_warnings_and_strict_cli(tmp_path: Path):
-    """P2-01: XLSX с двумя явно заданными осями даёт requires_manual_review=False; сомнительный XLSX в --strict даёт exit_code=1."""
+def test_xlsx_two_explicit_axes_and_strict_cli(tmp_path: Path):
+    """P2-01: две заданные оси -> requires_manual_review=False; сомнительный XLSX в --strict -> exit_code=1."""
     from typer.testing import CliRunner
     from norm_importer.cli import app
     from norm_importer.schema import NormDocDocument
