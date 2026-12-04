@@ -21,7 +21,7 @@ def test_live_manual_sample(case, live_extract, record_property):
     if not page.tables:
         errors.append('table_detection: no table found on sampled source page')
     errors += ['grid_geometry: '+e for e in geometry_errors(page.tables)]
-    errors += manual_errors(page_id, page.tables)
+    errors += manual_errors(page_id, page.tables, page.image_shape)
     if any('failed:' in w.lower() for w in page.warnings):
         errors.append('ocr_runtime: page/table OCR failure')
     expected = GOLDEN['pages'].get(page_id,{})

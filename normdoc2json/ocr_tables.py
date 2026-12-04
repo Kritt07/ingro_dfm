@@ -30,11 +30,12 @@ def _anchors(values, tolerance: float = 6.0):
 class GridCells(list):
     """List-compatible cells sharing the detector's axes and diagnostics."""
 
-    def __init__(self, cells, xs, ys, warnings=(), ocr_boxes=None):
+    def __init__(self, cells, xs, ys, warnings=(), ocr_boxes=None, body_only=False):
         super().__init__(cells)
         self.xs, self.ys = xs, ys
         self.warnings = list(warnings)
         self.ocr_boxes = ocr_boxes or {}
+        self.body_only = body_only
 
 
 def _cell_anchors(boxes, axis):
@@ -203,6 +204,78 @@ def detect_grid(image):
                     regions.append(((x, y, x+w, y+h), cells))
     clean = image.copy()
     clean[cv2.dilate(lines,np.ones((3,3),np.uint8)) > 0] = 255
+    from .partial_tables import recover_bodies
+    bodies = recover_bodies(image)
+    original_regions = regions
+    recovered_any = False
+    if bodies:
+        # Closed holes in drawings are not cells. Only reject small candidates
+        # with stroke-like interiors after a real text-supported body is found.
+        def text_supported(region):
+            box,cells = region
+            if (box[2]-box[0])*(box[3]-box[1]) >= .10*image.size:
+                return True
+            glyphs, populated = 0, 0
+            for cell in cells:
+                interior = cell_interior(image,cell)
+                if not interior.size:
+                    continue
+                _,_,stats,_ = cv2.connectedComponentsWithStats(255-interior)
+                count = sum(10 <= h <= 70 and .25*h <= w <= 1.5*h and
+                            area >= .28*w*h for x,y,w,h,area in stats[1:])
+                glyphs += count
+                populated += count > 0
+            return glyphs >= 4 and populated >= 2
+        regions = [r for r in regions if text_supported(r)]
+    for bbox,xs,ys in bodies:
+        candidate_cells = [(a,c,b,d) for c,d in zip(ys,ys[1:]) for a,b in zip(xs,xs[1:])]
+        text_cells = 0
+        for box in candidate_cells:
+            crop = cell_interior(image,box)
+            if not crop.size:
+                continue
+            _,_,stats,_ = cv2.connectedComponentsWithStats(255-crop)
+            text_cells += any(10 <= h <= 70 and .25*h <= w <= 1.5*h and
+                              area >= .28*w*h for x,y,w,h,area in stats[1:])
+        if text_cells < .3*len(candidate_cells):
+            continue
+        overlaps = []
+        for index,(old_box,old_cells) in enumerate(regions):
+            x0,y0,x1,y1 = old_box
+            intersection = max(0,min(x1,bbox[2])-max(x0,bbox[0])) * max(0,min(y1,bbox[3])-max(y0,bbox[1]))
+            if intersection > .5*(bbox[2]-bbox[0])*(bbox[3]-bbox[1]):
+                overlaps.append(index)
+        # Preserve a sufficiently resolved closed grid. The fallback is for
+        # missing body rows, not an alternate interpretation of every table.
+        if any(len(regions[i][1].ys)-1 >= len(ys)-2 for i in overlaps):
+            continue
+        # Keep outer columns established by the closed grid. Text-supported
+        # recovery can start at the first dense numeric column and miss labels.
+        for i in overlaps:
+            old_box,old_cells = regions[i]
+            extra = [x for x in [old_box[0],*old_cells.xs,old_box[2]]
+                     if x < xs[0]-8 or x > xs[-1]+8]
+            xs = sorted(set(xs+extra))
+        bbox = (xs[0],ys[0],xs[-1],ys[-1])
+        candidate_cells = [(a,c,b,d) for c,d in zip(ys,ys[1:]) for a,b in zip(xs,xs[1:])]
+        retained = []
+        for i in overlaps:
+            old_box,old_cells = regions[i]
+            # Keep the header above the recovered body, with a shared boundary.
+            upper = [(c[0],c[1],c[2],min(c[3],bbox[1])) for c in old_cells if c[1] < bbox[1]]
+            if upper:
+                retained.append(((old_box[0],old_box[1],old_box[2],max(c[3] for c in upper)),
+                                 GridCells(upper,old_cells.xs,
+                                           sorted({v for c in upper for v in (c[1],c[3])}))))
+        regions = [r for i,r in enumerate(regions) if i not in overlaps] + retained
+        cells = candidate_cells
+        crops = {c:(c[0]+4,c[1]+3,c[2]-4,c[3]-3) for c in cells
+                 if c[2]-c[0]>16 and c[3]-c[1]>12}
+        regions.append((bbox,GridCells(cells,xs,ys,['Body rows inferred from aligned text; review structure'],
+                                      crops,body_only=True)))
+        recovered_any = True
+    if not recovered_any:
+        regions = original_regions
     return sorted(regions, key=lambda r: (r[0][1], r[0][0])), clean
 
 
@@ -337,6 +410,7 @@ def recognize_cells(regions, image, engine, *, text_image=None):
     header_words=[]
     for bbox,cells in regions:
         crops = getattr(cells, 'ocr_boxes', {})
+        body_only = getattr(cells, 'body_only', False)
         cells = [crops.get(box, box) for box in cells]
         header_bottom=bbox[1]+2*float(np.median([c[3]-c[1] for c in cells])) if cells else bbox[1]
         median_height = float(np.median([c[3]-c[1] for c in cells])) if cells else 0
@@ -344,6 +418,8 @@ def recognize_cells(regions, image, engine, *, text_image=None):
         top_cells = [c for c in cells if c[1] < bbox[1]+median_height*.5]
         grouped = any(c[3]-c[1] > median_height*1.5 or c[2]-c[0] > median_width*1.5 for c in top_cells)
         extended_bottom = bbox[1] + median_height * (2 if grouped else 1)
+        if body_only:
+            header_bottom = extended_bottom = bbox[1]
         for x0,y0,x1,y1 in cells:
             if y0 < extended_bottom and getattr(engine, 'header_lang', None) and text_image is not None:
                 from .header_ocr import read_header
@@ -423,26 +499,37 @@ def recognize_cells(regions, image, engine, *, text_image=None):
     if not patches:
         return header_words
     width=max(p[0].shape[1] for p in patches)+40
-    height=sum(p[0].shape[0]+40 for p in patches)
-    if width*height>40_000_000:
-        raise ValueError('Cell OCR montage exceeds pixel limit')
-    strip=np.full((height,width),255,np.uint8)
-    placements=[];offset=0
-    for patch,x,y,scale in patches:
-        h,w=patch.shape
-        strip[offset+20:offset+20+h,20:20+w]=patch
-        placements.append((offset+20,offset+20+h,x,y,scale))
-        offset+=h+40
     result=list(header_words)
     recognized=set()
-    for word in engine.recognize(strip,psm=6):
-        a,b,c,d=word.bbox
-        for index,(top,bottom,x,y,scale) in enumerate(placements):
-            if top <= (b+d)/2 <= bottom:
-                recognized.add(index)
-                result.append(OCRWord(word.text,(round(x+(a-20)/scale),round(y+(b-top)/scale),
-                    round(x+(c-20)/scale),round(y+(d-top)/scale)),word.confidence,word.line))
-                break
+    # Tesseract rejects a side >=32767 even below the pixel-area limit.
+    # Process bounded strips and keep placement indices across every batch.
+    limit=min(30000,40_000_000//width)
+    batches=[]; batch=[]; height=0
+    for index,item in enumerate(patches):
+        needed=item[0].shape[0]+40
+        if needed>limit or width>=32767:
+            raise ValueError('Cell OCR montage exceeds pixel limit')
+        if batch and height+needed>limit:
+            batches.append((batch,height));batch=[];height=0
+        batch.append((index,item));height+=needed
+    if batch:
+        batches.append((batch,height))
+    for batch,height in batches:
+        strip=np.full((height,width),255,np.uint8)
+        placements=[];offset=0
+        for index,(patch,x,y,scale) in batch:
+            h,w=patch.shape
+            strip[offset+20:offset+20+h,20:20+w]=patch
+            placements.append((index,offset+20,offset+20+h,x,y,scale))
+            offset+=h+40
+        for word in engine.recognize(strip,psm=6):
+            a,b,c,d=word.bbox
+            for index,top,bottom,x,y,scale in placements:
+                if top <= (b+d)/2 <= bottom:
+                    recognized.add(index)
+                    result.append(OCRWord(word.text,(round(x+(a-20)/scale),round(y+(b-top)/scale),
+                        round(x+(c-20)/scale),round(y+(d-top)/scale)),word.confidence,(index,*word.line[1:])))
+                    break
     for index,(patch,x,y,scale) in enumerate(patches):
         if index in recognized:
             continue

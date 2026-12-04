@@ -2,6 +2,7 @@
 import csv
 import io
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -39,6 +40,7 @@ class TesseractEngine:
             tessdata = Path(__file__).resolve().parents[1]/'.ocr_models'
         self.options = ['--tessdata-dir', str(tessdata)] if tessdata else []
         available = self._run(['--list-langs', *self.options]).splitlines()
+        self.osd_options = self.options if 'osd' in available else []
         missing = set(lang.split('+')) - set(available)
         if missing:
             raise RuntimeError('Missing Tesseract languages: ' + ', '.join(sorted(missing)))
@@ -73,3 +75,24 @@ class TesseractEngine:
     def recognize_header(self, image, psm=6):
         """Use the broader Latin alphabet only for mixed-script table headers."""
         return self.recognize(image, psm=psm, lang=self.header_lang)
+
+    def orientation(self, image):
+        """Clockwise correction and confidence from the system OSD model.
+
+        OSD is optional and independent of the offline text language bundle.
+        Missing models or insufficient text leave orientation unresolved.
+        """
+        with tempfile.TemporaryDirectory(prefix='ingro_orientation_') as folder:
+            path = Path(folder) / 'page.png'
+            probe = Image.fromarray(image)
+            probe.thumbnail((2200,2200))
+            probe.save(path, dpi=(150,150))
+            try:
+                raw = self._run([str(path), 'stdout', *self.osd_options, '--psm', '0', '-l', 'osd'])
+            except (RuntimeError, subprocess.TimeoutExpired):
+                return 0, 0.
+        rotation = re.search(r'Rotate:\s*(\d+)',raw)
+        confidence = re.search(r'Orientation confidence:\s*([\d.]+)',raw)
+        if not rotation or not confidence:
+            return 0, 0.
+        return int(rotation[1]), float(confidence[1])
