@@ -22,7 +22,8 @@ def ocr_text_lines(words):
     """Preserve reading order and split OCR lines that bridge page columns."""
     groups = {}
     for word in words:
-        groups.setdefault(word.line, []).append(word)
+        # JSON round trips turn the OCR tuple into a list.
+        groups.setdefault(tuple(word.line), []).append(word)
     blocks = []
     for group in groups.values():
         height = median(max(1, w.bbox[3] - w.bbox[1]) for w in group)
