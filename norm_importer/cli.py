@@ -73,8 +73,11 @@ def _parse_spreadsheet_file(file_path: Path) -> NormDocDocument:
     try:
         from normdoc2json.spreadsheets import extract_spreadsheet
         extracted = extract_spreadsheet(file_path)
+        ext_warnings = list(getattr(extracted, "warnings", []))
+        if ext_warnings:
+            warnings.extend(ext_warnings)
+            requires_manual_review = True
         extraction_method = "normdoc2json.spreadsheets"
-        warnings.extend(getattr(extracted, "warnings", []))
         for idx, sheet in enumerate(getattr(extracted, "sheets", []), start=1):
             title = getattr(sheet, "name", f"Лист {idx}")
             values = getattr(sheet, "values", [])
@@ -109,20 +112,17 @@ def _parse_spreadsheet_file(file_path: Path) -> NormDocDocument:
             preamble_lines, table_rows, footer_notes = _split_sheet_sections(grid)
             header_context = [sheet_title, *preamble_lines, file_path.stem]
             parsed_header = parse_card_header(header_context, fallback_stem=file_path.stem, card_index=idx)
-            warnings.extend(parsed_header.warnings)
-            if parsed_header.warnings:
-                requires_manual_review = True
 
             rules, note_warnings = parse_notes_with_diagnostics(
                 [*preamble_lines, *footer_notes],
                 result_unit=parsed_header.result_unit,
             )
-            warnings.extend(note_warnings)
-            if note_warnings:
-                requires_manual_review = True
 
             table_grid, grid_warnings = map_raw_grid_to_table_grid(table_rows)
-            warnings.extend(grid_warnings)
+            sheet_warnings = [*parsed_header.warnings, *note_warnings, *grid_warnings]
+            if sheet_warnings:
+                warnings.extend(sheet_warnings)
+                requires_manual_review = True
             cards.append(
                 NormCard(
                     card_id=parsed_header.card_id,

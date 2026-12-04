@@ -73,7 +73,9 @@ def test_parse_txt_pipe_table(tmp_path: Path):
     result = parse_office_file(txt_path)
 
     assert result.source_metadata.source_format == SourceFormat.TXT
-    assert result.source_metadata.requires_manual_review is False
+    # Условие «для глубоких расточек» пока не разбирается: диагностика обязательна.
+    assert result.source_metadata.requires_manual_review is True
+    assert any("Неподдержанное условие" in warning for warning in result.source_metadata.warnings)
     card = result.cards[0]
     assert card.table_grid.rows_range == [20.0, 30.0]
     assert card.table_grid.cols_range == [25.0, 50.0, 100.0]
@@ -82,3 +84,5 @@ def test_parse_txt_pipe_table(tmp_path: Path):
         [0.49, 0.52, 0.63],
     ]
     assert card.notes_and_coefficients[0].factor == 1.3
+    assert card.notes_and_coefficients[0].condition_key.startswith("unparsed_condition_")
+    assert "для глубоких расточек" in card.notes_and_coefficients[0].raw_text
