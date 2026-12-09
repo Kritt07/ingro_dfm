@@ -8,6 +8,18 @@ from norm_importer.schema import AxisCondition, NormDocDocument, SourceFormat
 runner = CliRunner()
 
 
+def test_numbered_operation_above_axes_is_part_of_header():
+    grid, _ = map_raw_grid_to_table_grid([
+        ["Карта 26", ""],
+        ["2. Нарезание резьбы резцом", ""],
+        ["Диаметр резьбы", "Длина до 20"],
+        ["20", "3,10"],
+        ["24", "3,30"],
+    ], merged_ranges=[(2, 1, 2, 2)])
+    assert grid.rows_range == [20, 24]
+    assert grid.values_matrix == [[3.10], [3.30]]
+
+
 def test_detect_axis_semantics():
     """Проверка распознавания имён осей и условий ('до' / 'свыше')."""
     name1, cond1 = detect_axis_semantics("Диаметр сверла D, мм, до", "row_param")

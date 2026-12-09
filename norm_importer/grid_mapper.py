@@ -133,7 +133,8 @@ def extract_numeric_tokens(cells: List[str]) -> List[float]:
 def _is_numeric_row_label(cell_text: str) -> bool:
     """Проверяет, является ли левая ячейка началом строк данных (число, интервал или 'св. 2500')."""
     cleaned = cell_text.strip()
-    if not cleaned:
+    # A numbered operation heading may span the grid above its actual axes.
+    if not cleaned or re.match(r"^\d+[.)]\s*[^\W\d_]", cleaned):
         return False
     return bool(re.match(r"^(?:св\.?\s*|до\s*)?[+-]?\d+(?:[.,]\d+)?", cleaned, flags=re.IGNORECASE))
 
