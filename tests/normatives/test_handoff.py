@@ -101,3 +101,19 @@ def test_real_open_border_header_reaches_parser():
     header = parse_card_header(table_header_lines(page, page.tables[0]))
     # Manually checked against page 151; the stored OCR is only input evidence.
     assert header.card_id == 'DOC_CARD_16'
+
+
+def test_split_numeric_body_uses_only_its_retained_header(monkeypatch):
+    page = observed_page('b1_p0151_header')
+    header = page.tables[0]
+    body = OCRTable((91, 1283, 1804, 2618), [['59', '63'], ['62', '66']], [], [],
+                    body_only=True, header_bbox=tuple(header.bbox))
+    other = OCRTable((2000, 215, 2600, 1283), [['Карта 17', None]], [], [])
+    page.tables.extend([other, body])
+    assert 'Карта 17' not in table_header_lines(page, body)
+    monkeypatch.setattr('normdoc2json.ocr.iter_ocr_pages', lambda *args, **kwargs: [page])
+    document = ocr_document('scan.png')
+    card, = [c for c in document.cards if c.table_grid.values_matrix == [[59, 63], [62, 66]]]
+    assert '_CARD_16_' in card.card_id
+    body.header_bbox = None
+    assert not any('16' in line for line in table_header_lines(page, body))

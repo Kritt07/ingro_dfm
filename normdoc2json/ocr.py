@@ -191,7 +191,13 @@ def table_header_lines(page, table, contexts=None):
                           and t.bbox[1] <= (b+d)/2 < t.bbox[3]]
                 if len(owners) == 1 and owners[0] is table:
                     internal_blocks.append(block.text)
-    return list(dict.fromkeys([*external, *internal_blocks, *_internal_header_lines(table)]))
+    lines = [*external, *internal_blocks, *_internal_header_lines(table)]
+    if table.body_only and table.header_bbox is not None:
+        # Follow the link made when the detector split this specific region.
+        owners = [t for t in page.tables if not t.body_only and tuple(t.bbox) == tuple(table.header_bbox)]
+        if len(owners) == 1:
+            lines.extend(table_header_lines(page, owners[0], contexts))
+    return list(dict.fromkeys(lines))
 
 
 def ocr_document(path, **kwargs):

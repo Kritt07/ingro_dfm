@@ -17,6 +17,7 @@ class OCRTable:
     confidences: list[list[float | None]]
     merged_ranges: list[tuple[int, int, int, int]] = field(default_factory=list)
     body_only: bool = False
+    header_bbox: tuple[int, int, int, int] | None = None
 
 
 def _anchors(values, tolerance: float = 6.0):
@@ -32,12 +33,13 @@ def _anchors(values, tolerance: float = 6.0):
 class GridCells(list):
     """List-compatible cells sharing the detector's axes and diagnostics."""
 
-    def __init__(self, cells, xs, ys, warnings=(), ocr_boxes=None, body_only=False):
+    def __init__(self, cells, xs, ys, warnings=(), ocr_boxes=None, body_only=False, header_bbox=None):
         super().__init__(cells)
         self.xs, self.ys = xs, ys
         self.warnings = list(warnings)
         self.ocr_boxes = ocr_boxes or {}
         self.body_only = body_only
+        self.header_bbox = header_bbox
 
 
 def _cell_anchors(boxes, axis):
@@ -276,7 +278,8 @@ def detect_grid(image):
         crops = {c:(c[0]+4,c[1],c[2]-4,c[3]) for c in cells
                  if c[2]-c[0]>16 and c[3]-c[1]>12}
         regions.append((bbox,GridCells(cells,xs,ys,['Body rows inferred from aligned text; review structure'],
-                                      crops,body_only=True)))
+                                      crops,body_only=True,
+                                      header_bbox=retained[0][0] if len(retained) == 1 else None)))
         recovered_any = True
     if not recovered_any:
         regions = original_regions
@@ -296,7 +299,8 @@ def reconstruct_tables(regions, words: list[OCRWord], clean, threshold=.8):
             continue
         table = OCRTable(bbox, [[None]*cols for _ in range(rows)],
                          [[None]*cols for _ in range(rows)], [[None]*cols for _ in range(rows)],
-                         body_only=getattr(cells, 'body_only', False))
+                         body_only=getattr(cells, 'body_only', False),
+                         header_bbox=getattr(cells, 'header_bbox', None))
         occupied = np.zeros((rows, cols), dtype=bool)
         for box in cells:
             x0, y0, x1, y1 = box
