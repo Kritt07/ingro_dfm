@@ -234,7 +234,7 @@ def ocr_document(path, **kwargs):
                         continue
                     full_row_merge = (r + 1, 1, r + 1, len(row))
                     if full_row_merge in merged_ranges and re.match(
-                            r'^\s*Поправочные\s+коэффициенты\b', str(row[0] or ''), re.I):
+                            r'^[\s_|]*[ПФ]оправочные\s+коэффициенты\b', str(row[0] or ''), re.I):
                         footer = json.dumps(raw_grid[r:], ensure_ascii=False)
                         warnings.append(f'Page {page.page_number} table {index} R{r+1}: '
                                         f'coefficient section requires manual review: {footer}')
