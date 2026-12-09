@@ -170,6 +170,14 @@ def _internal_header_lines(table):
     return list(dict.fromkeys(lines))
 
 
+def _retained_header(page, body):
+    """Resolve the detector's explicit link only when its target is unique."""
+    if not body.body_only or body.header_bbox is None:
+        return None
+    owners = [t for t in page.tables if not t.body_only and tuple(t.bbox) == tuple(body.header_bbox)]
+    return owners[0] if len(owners) == 1 else None
+
+
 def table_header_lines(page, table, contexts=None):
     """Select the header owned by this table, excluding preceding-table notes."""
     if contexts is None:
@@ -192,11 +200,9 @@ def table_header_lines(page, table, contexts=None):
                 if len(owners) == 1 and owners[0] is table:
                     internal_blocks.append(block.text)
     lines = [*external, *internal_blocks, *_internal_header_lines(table)]
-    if table.body_only and table.header_bbox is not None:
-        # Follow the link made when the detector split this specific region.
-        owners = [t for t in page.tables if not t.body_only and tuple(t.bbox) == tuple(table.header_bbox)]
-        if len(owners) == 1:
-            lines.extend(table_header_lines(page, owners[0], contexts))
+    owner = _retained_header(page, table)
+    if owner is not None:
+        lines.extend(table_header_lines(page, owner, contexts))
     return list(dict.fromkeys(lines))
 
 
@@ -212,7 +218,11 @@ def ocr_document(path, **kwargs):
             confidences.append(page.confidence)
         contexts, context_warnings = assign_table_context(page.tables, ocr_text_lines(page.blocks))
         warnings.extend(f'Page {page.page_number}: {w}' for w in context_warnings)
+        header_boxes = {tuple(header.bbox) for body in page.tables
+                        if (header := _retained_header(page, body)) is not None}
         for index, table in enumerate(page.tables,1):
+            if not table.body_only and tuple(table.bbox) in header_boxes:
+                continue  # Consumed as context when the linked body is exported.
             try:
                 raw_grid=[list(row) for row in table.values]
                 merged_ranges = list(table.merged_ranges)

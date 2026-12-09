@@ -115,5 +115,19 @@ def test_split_numeric_body_uses_only_its_retained_header(monkeypatch):
     document = ocr_document('scan.png')
     card, = [c for c in document.cards if c.table_grid.values_matrix == [[59, 63], [62, 66]]]
     assert '_CARD_16_' in card.card_id
+    failures = [w for w in document.source_metadata.warnings if 'semantic conversion failed' in w]
+    # The unrelated one-row table is malformed; the linked header is context.
+    assert len(document.cards) == 1
+    assert len(failures) == 1 and 'table 2:' in failures[0]
     body.header_bbox = None
     assert not any('16' in line for line in table_header_lines(page, body))
+
+
+def test_damaged_split_body_still_reports_conversion_failure(monkeypatch):
+    page = observed_page('b1_p0151_header')
+    body = OCRTable((91, 1283, 1804, 2618), [['59', '63'], ['62']], [], [],
+                    body_only=True, header_bbox=tuple(page.tables[0].bbox))
+    page.tables.append(body)
+    monkeypatch.setattr('normdoc2json.ocr.iter_ocr_pages', lambda *args, **kwargs: [page])
+    with pytest.raises(ValueError, match='table 2: semantic conversion failed'):
+        ocr_document('scan.png')
