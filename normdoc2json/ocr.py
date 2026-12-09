@@ -252,6 +252,12 @@ def ocr_document(path, **kwargs):
                             merged_ranges = [m for m in merged_ranges if m != full_row_merge]
                             continue
                     for c in range(0 if table.body_only else 1,len(row)):
+                        # A detached vertical rule can precede a complete decimal token.
+                        token = re.fullmatch(r'\|\s+([+-]?\d+[.,]\d+)', str(row[c]).strip())
+                        if token:
+                            warnings.append(f'Page {page.page_number} table {index} R{r+1}C{c+1}: '
+                                            f'possible border in {row[c]!r}; verify numeric value')
+                            row[c] = token.group(1)
                         try:
                             _parse_and_validate_cell(row[c])
                         except (ValueError,TypeError):

@@ -54,3 +54,16 @@ def test_recovered_body_retains_first_row_and_column(monkeypatch):
     assert grid.cols_range == ['col_1', 'col_2']
     assert document.source_metadata.requires_manual_review
     assert any('without verified axes' in w for w in document.source_metadata.warnings)
+
+
+def test_detached_border_before_decimal_requires_review(monkeypatch):
+    from normdoc2json.ocr import OCRPage, ocr_document
+    from normdoc2json.ocr_tables import OCRTable
+
+    table = OCRTable((0, 0, 100, 100), [['D', '10', '20'], ['42', '| 4,00', '1| 2,00']], [], [])
+    page = OCRPage('scan.png', 1, [table])
+    monkeypatch.setattr('normdoc2json.ocr.iter_ocr_pages', lambda *args, **kwargs: [page])
+    doc = ocr_document('scan.png')
+    assert doc.cards[0].table_grid.values_matrix == [[4.0, None]]
+    assert any('R2C2' in w and '| 4,00' in w for w in doc.source_metadata.warnings)
+    assert doc.source_metadata.requires_manual_review
