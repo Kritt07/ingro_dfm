@@ -233,11 +233,19 @@ def ocr_document(path, **kwargs):
                     if not data_started:
                         continue
                     full_row_merge = (r + 1, 1, r + 1, len(row))
+                    section = None
                     if full_row_merge in merged_ranges and re.match(
                             r'^[\s_|]*[ПФ]оправочные\s+коэффициенты\b', str(row[0] or ''), re.I):
+                        section = 'coefficient section'
+                    elif (not table.body_only and r == len(raw_grid) - 1
+                          and str(row[0]).strip().casefold() == 'индекс'
+                          and any(start == end == r + 1 and left == 1 and 1 < right < len(row)
+                                  for start, left, end, right in merged_ranges)):
+                        section = 'column index row'
+                    if section:
                         footer = json.dumps(raw_grid[r:], ensure_ascii=False)
                         warnings.append(f'Page {page.page_number} table {index} R{r+1}: '
-                                        f'coefficient section requires manual review: {footer}')
+                                        f'{section} requires manual review: {footer}')
                         raw_grid = raw_grid[:r]
                         merged_ranges = [span for span in merged_ranges if span[2] <= r]
                         break

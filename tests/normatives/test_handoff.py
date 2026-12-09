@@ -91,6 +91,17 @@ def test_json_word_line_is_accepted():
     assert [line.text for line in ocr_text_lines(words)] == ['Карта 26']
 
 
+def test_trailing_column_indices_are_retained_outside_numeric_rows(monkeypatch):
+    rows = [['Размер', '10', '20', '30'], ['52', '1', '0,85', '1,1'],
+            ['Индекс', 'Индекс', 'а', 'б']]
+    table = OCRTable((0, 0, 100, 100), rows, [], [], [(3, 1, 3, 2)])
+    monkeypatch.setattr('normdoc2json.ocr.iter_ocr_pages',
+                        lambda *args, **kwargs: [OCRPage('card.png', 1, [table])])
+    document = ocr_document('card.png')
+    assert document.cards[0].table_grid.values_matrix == [[1, .85, 1.1]]
+    assert any('column index row' in w and '"а", "б"' in w for w in document.source_metadata.warnings)
+
+
 def test_header_in_open_border_above_cells():
     from normdoc2json.ocr_engine import OCRWord
     table = OCRTable((0, 0, 200, 200), [['Размер', 'Время'], ['1', '2']],
