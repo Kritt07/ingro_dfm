@@ -32,6 +32,17 @@ def test_final_json_matches_manual_fragment(tmp_path):
     assert (metrics['numeric_correct'], metrics['numeric_total']) == (4, 4)
 
 
+def test_empty_card_fails_even_alongside_valid_card(tmp_path):
+    path, data = write_document(tmp_path)
+    empty = json.loads(json.dumps(data['cards'][0]))
+    empty['card_id'] = 'EMPTY_CARD_02'
+    empty['table_grid']['values_matrix'] = [[None, None], [None, None]]
+    data['cards'].append(empty)
+    path.write_text(json.dumps(data), encoding='utf-8')
+    _, errors = validate_export(path, {})
+    assert errors == ['empty numeric matrix: EMPTY_CARD_02']
+
+
 def test_wrong_card_cannot_borrow_numbers_from_another_card(tmp_path):
     path, _ = write_document(tmp_path, number=1)
     metrics, errors = validate_export(path, {'card_number': 16, 'numeric_rows': [[1, 2], [3, 4]]})
