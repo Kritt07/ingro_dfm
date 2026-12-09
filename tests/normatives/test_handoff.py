@@ -67,6 +67,19 @@ def test_reference_is_not_a_title():
     assert table_header_lines(OCRPage('card.png', 1, [table]), table) == []
 
 
+def test_coefficient_footer_keeps_its_values_outside_the_time_matrix(monkeypatch):
+    rows = [['Диаметр', '10', '20'], ['20', '3,10', '3,20'],
+            ['Поправочные коэффициенты'] * 3, ['Твердость', 'до 220', 'свыше 220'],
+            ['Коэффициент', '1,0', '1,2']]
+    table = OCRTable((0, 0, 100, 100), rows, [], [], [(3, 1, 3, 3)])
+    monkeypatch.setattr('normdoc2json.ocr.iter_ocr_pages',
+                        lambda *args, **kwargs: [OCRPage('card.png', 1, [table])])
+    document = ocr_document('card.png')
+    assert document.cards[0].table_grid.values_matrix == [[3.1, 3.2]]
+    assert document.source_metadata.requires_manual_review
+    assert any('свыше 220' in w and '1,2' in w for w in document.source_metadata.warnings)
+
+
 def test_json_word_line_is_accepted():
     from normdoc2json.ocr_engine import OCRWord
     from normdoc2json.table_context import ocr_text_lines

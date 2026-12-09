@@ -225,7 +225,7 @@ def ocr_document(path, **kwargs):
                 continue  # Consumed as context when the linked body is exported.
             try:
                 raw_grid=[list(row) for row in table.values]
-                merged_ranges = list(table.merged_ranges)
+                merged_ranges = [tuple(span) for span in table.merged_ranges]
                 data_started=table.body_only
                 for r,row in enumerate(raw_grid):
                     if r and _is_numeric_row_label(str(row[0] or '')):
@@ -233,7 +233,15 @@ def ocr_document(path, **kwargs):
                     if not data_started:
                         continue
                     full_row_merge = (r + 1, 1, r + 1, len(row))
-                    if (full_row_merge in [tuple(m) for m in merged_ranges]
+                    if full_row_merge in merged_ranges and re.match(
+                            r'^\s*Поправочные\s+коэффициенты\b', str(row[0] or ''), re.I):
+                        footer = json.dumps(raw_grid[r:], ensure_ascii=False)
+                        warnings.append(f'Page {page.page_number} table {index} R{r+1}: '
+                                        f'coefficient section requires manual review: {footer}')
+                        raw_grid = raw_grid[:r]
+                        merged_ranges = [span for span in merged_ranges if span[2] <= r]
+                        break
+                    if (full_row_merge in merged_ranges
                             and row[0] and not _is_numeric_row_label(str(row[0]))):
                         try:
                             _parse_and_validate_cell(row[0])
@@ -241,7 +249,7 @@ def ocr_document(path, **kwargs):
                             warnings.append(f'Page {page.page_number} table {index} R{r+1}: '
                                             f'group condition requires semantic review: {row[0]}')
                             raw_grid[r] = [None] * len(row)
-                            merged_ranges = [m for m in merged_ranges if tuple(m) != full_row_merge]
+                            merged_ranges = [m for m in merged_ranges if m != full_row_merge]
                             continue
                     for c in range(0 if table.body_only else 1,len(row)):
                         try:
