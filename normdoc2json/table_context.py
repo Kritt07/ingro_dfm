@@ -22,7 +22,8 @@ def ocr_text_lines(words):
     """Preserve reading order and split OCR lines that bridge page columns."""
     groups = {}
     for word in words:
-        groups.setdefault(word.line, []).append(word)
+        # JSON round trips turn the OCR tuple into a list.
+        groups.setdefault(tuple(word.line), []).append(word)
     blocks = []
     for group in groups.values():
         height = median(max(1, w.bbox[3] - w.bbox[1]) for w in group)
@@ -68,23 +69,22 @@ def assign_table_context(tables, blocks):
             continue
         # PDF extraction normally supplies separate lines. Preserve multi-line
         # block geometry as a unit rather than inventing precise line positions.
-        matches = [i for i, table_box in enumerate(boxes)
-                   if table_box and _horizontal_match(box, table_box)]
-        matched_boxes = (boxes[i] for i in matches)
-        if any(table_box is not None and table_box[1] < box[3] and table_box[3] > box[1]
-               for table_box in matched_boxes):
+        matches = [(i, table_box) for i, table_box in enumerate(boxes)
+                   if table_box is not None and _horizontal_match(box, table_box)]
+        if any(table_box[1] < box[3] and table_box[3] > box[1]
+               for _, table_box in matches):
             continue  # table-internal text is already in the grid
         parallel = any(
-            min(boxes[i][3], boxes[j][3]) > max(boxes[i][1], boxes[j][1])
-            and min(boxes[i][2], boxes[j][2]) <= max(boxes[i][0], boxes[j][0])
-            for pos, i in enumerate(matches) for j in matches[pos + 1:])
+            min(left[3], right[3]) > max(left[1], right[1])
+            and min(left[2], right[2]) <= max(left[0], right[0])
+            for pos, (_, left) in enumerate(matches) for _, right in matches[pos + 1:])
         if not matches or parallel:
             warnings.append(f'Unassigned local text (ambiguous table ownership) at {box}: {text}')
             continue
-        above = [i for i in matches if boxes[i][3] <= box[1]]
-        below = [i for i in matches if boxes[i][1] >= box[3]]
-        previous = max(above, key=lambda i: boxes[i][3]) if above else None
-        following = min(below, key=lambda i: boxes[i][1]) if below else None
+        above = [(i, b) for i, b in matches if b[3] <= box[1]]
+        below = [(i, b) for i, b in matches if b[1] >= box[3]]
+        previous = max(above, key=lambda item: item[1][3])[0] if above else None
+        following = min(below, key=lambda item: item[1][1])[0] if below else None
         usable.append((block, previous, following))
 
     # The final title before a table starts its local header and cuts off notes
@@ -100,7 +100,7 @@ def assign_table_context(tables, blocks):
             continue
         in_header = following is not None and (
             previous is None or block.bbox[1] >= title_tops.get(following, float('inf')))
-        if in_header:
+        if following is not None and in_header:
             contexts[following].header_lines.append(block.text)
         elif previous is not None:
             contexts[previous].note_lines.append(block.text)

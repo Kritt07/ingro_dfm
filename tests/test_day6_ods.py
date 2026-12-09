@@ -1,4 +1,5 @@
 from zipfile import ZipFile
+import pytest
 from normdoc2json.spreadsheets import extract_spreadsheet
 from norm_importer.cli import _parse_spreadsheet_file
 
@@ -31,7 +32,7 @@ def test_typed_dates_and_times_without_display_text(tmp_path):
     assert not result.warnings
 
 
-def test_bad_sheet_does_not_discard_good_sheet(tmp_path):
+def test_bad_number_does_not_discard_either_sheet(tmp_path):
     path = tmp_path / "partial.ods"
     xml = '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"><office:body><office:spreadsheet>'
     for name, value in [("Bad", "broken"), ("Good", "42")]:
@@ -41,6 +42,33 @@ def test_bad_sheet_does_not_discard_good_sheet(tmp_path):
         z.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet")
         z.writestr("content.xml", xml)
     result = extract_spreadsheet(path)
-    assert [(s.name, s.values) for s in result.sheets] == [("Good", [[42]])]
+    assert [(s.name, s.values) for s in result.sheets] == [("Bad", [[None]]), ("Good", [[42]])]
     assert result.requires_manual_review
-    assert "Bad" in result.warnings[0]
+    assert "Bad!R1C1" in result.warnings[0]
+
+
+@pytest.mark.parametrize("kind", ["float", "currency", "percentage"])
+@pytest.mark.parametrize("attribute", ['', ' office:value="broken"'])
+def test_bad_numeric_cells_keep_neighbors_and_repeated_addresses(tmp_path, kind, attribute):
+    path = tmp_path / "numbers.ods"
+    xml = f'''<office:document-content
+        xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+        xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0">
+      <office:body><office:spreadsheet><table:table table:name="Numbers">
+        <table:table-row table:number-rows-repeated="2">
+          <table:table-cell office:value-type="float" office:value="0"/>
+          <table:table-cell office:value-type="{kind}"{attribute} table:number-columns-repeated="2"/>
+          <table:table-cell office:value-type="float" office:value="1.25"/>
+        </table:table-row>
+      </table:table></office:spreadsheet></office:body>
+    </office:document-content>'''
+    with ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet")
+        archive.writestr("content.xml", xml)
+    result = extract_spreadsheet(path)
+    assert result.sheets[0].values == [[0, None, None, 1.25]] * 2
+    assert result.requires_manual_review
+    assert len(result.warnings) == 4
+    for row in (1, 2):
+        for col in (2, 3):
+            assert any(f"Numbers!R{row}C{col}:" in warning for warning in result.warnings)

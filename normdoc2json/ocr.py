@@ -9,7 +9,7 @@ import numpy as np
 import pymupdf
 from PIL import Image, ImageDraw
 from .image_io import ImagePage, iter_image_pages
-from .preprocessing import preprocess_page
+from .preprocessing import preprocess_page, orient_page
 from .ocr_engine import TesseractEngine, OCRWord
 from .ocr_tables import OCRTable, detect_grid, reconstruct_tables, recognize_cells
 from .rectification import rectify_table_plane
@@ -27,6 +27,7 @@ class OCRPage:
     blocks: list[OCRWord] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     confidence: float | None = None
+    image_shape: tuple[int, int] | None = None
 
     @property
     def requires_manual_review(self):
@@ -63,11 +64,15 @@ def iter_ocr_pages(path, *, lang='rus+eng', engine=None, debug_dir=None,
     engine = engine or TesseractEngine(lang=lang)
     for page in _pages(path,max_pixels):
         result = OCRPage(str(path),page.page_number)
+        if isinstance(engine, TesseractEngine) and engine.header_lang is None:
+            result.warnings.append('Extended header OCR unavailable; install Latin with normdoc2json.setup_ocr')
         try:
+            page = orient_page(page, engine)
             rectified = rectify_table_plane(page)
             prepared = preprocess_page(rectified,max_pixels=max_pixels,deskew=rectified is page)
             result.warnings.extend(prepared.warnings)
             if prepared.image is not None:
+                result.image_shape = prepared.image.shape
                 regions, clean = detect_grid(prepared.image)
                 try:
                     words = engine.recognize(clean)
@@ -77,8 +82,8 @@ def iter_ocr_pages(path, *, lang='rus+eng', engine=None, debug_dir=None,
                 outside=[]
                 for word in words:
                     a,b,c,d=word.bbox
-                    if not any(x0<=(a+c)/2<=x1 and y0<=(b+d)/2<=y1
-                               for (x0,y0,x1,y1),_ in regions):
+                    if not any(x0<=(a+c)/2<x1 and y0<=(b+d)/2<y1
+                               for _,cells in regions for x0,y0,x1,y1 in cells):
                         outside.append(word)
                 result.blocks=outside
                 words=list(outside)
@@ -120,12 +125,73 @@ def iter_ocr_pages(path, *, lang='rus+eng', engine=None, debug_dir=None,
         yield result
 
 
+_CARD_TITLE = re.compile(r'^\s*[_|\W]*Карта\s*(?:№\s*)?(\d+[а-яa-z]?)\b', re.I)
+
+
+def _internal_header_lines(table):
+    """Read the title band, without feeding axes or numeric data to semantics."""
+    rows = []
+    seen = set()
+    for r, row in enumerate(table.values):
+        # A numeric row marks the end of the card's introductory band.
+        if any(re.fullmatch(r'[+-]?\d+(?:[.,]\d+)?', str(v).strip())
+               for v in row if v is not None):
+            break
+        lines = []
+        for c, value in enumerate(row):
+            if not value:
+                continue
+            owner = next(((r0, c0) for r0, c0, r1, c1 in table.merged_ranges
+                          if r0 <= r + 1 <= r1 and c0 <= c + 1 <= c1), (r + 1, c + 1))
+            box = (table.cell_bboxes[r][c] if r < len(table.cell_bboxes)
+                   and c < len(table.cell_bboxes[r]) else None)
+            key = (tuple(box) if box else owner, str(value))
+            if key in seen:
+                continue
+            seen.add(key)
+            for line in str(value).splitlines():
+                line = ' '.join(line.split())
+                if line and line not in lines:
+                    lines.append(line)
+        rows.append(lines)
+    titles = [r for r, lines in enumerate(rows) if any(_CARD_TITLE.match(s) for s in lines)]
+    if not titles:
+        return []
+    # Keep the introductory text through the title. Later rows may be axes,
+    # regime groups or notes, even when they contain no standalone number.
+    end = max(titles) + 1
+    lines = [s for row in rows[:end] for s in row]
+    for row in rows[end:]:
+        # Explicit applicability sentences below the number belong to the
+        # header; column labels and references do not.
+        lines.extend(s for s in row if re.match(
+            r'^(?:Для\s|Материал\b|Диаметр\s|Твердость\b|Твёрдость\b|'
+            r'Оборудование\b|Тип производства\b)', s, re.I))
+    return list(dict.fromkeys(lines))
+
+
 def table_header_lines(page, table, contexts=None):
     """Select the header owned by this table, excluding preceding-table notes."""
     if contexts is None:
         contexts, _ = assign_table_context(page.tables, ocr_text_lines(page.blocks))
-    return next((context.header_lines for candidate, context in zip(page.tables, contexts)
-                 if candidate is table), [])
+    external = next((context.header_lines for candidate, context in zip(page.tables, contexts)
+                     if candidate is table), [])
+    # Unassigned words can lie inside the detector's outer rectangle but above
+    # its actual cells (open borders in the printed card header).
+    cell_tops = [box[1] for r, row in enumerate(table.cell_bboxes)
+                 for c, box in enumerate(row) if box and r < len(table.values)
+                 and c < len(table.values[r]) and table.values[r][c]]
+    internal_blocks = []
+    if cell_tops:
+        x0, y0, x1, y1 = table.bbox
+        for block in ocr_text_lines(page.blocks):
+            a, b, c, d = block.bbox
+            if x0 <= (a+c)/2 < x1 and y0 <= b and d <= min(cell_tops):
+                owners = [t for t in page.tables if t.bbox[0] <= (a+c)/2 < t.bbox[2]
+                          and t.bbox[1] <= (b+d)/2 < t.bbox[3]]
+                if len(owners) == 1 and owners[0] is table:
+                    internal_blocks.append(block.text)
+    return list(dict.fromkeys([*external, *internal_blocks, *_internal_header_lines(table)]))
 
 
 def ocr_document(path, **kwargs):
@@ -143,12 +209,24 @@ def ocr_document(path, **kwargs):
         for index, table in enumerate(page.tables,1):
             try:
                 raw_grid=[list(row) for row in table.values]
+                merged_ranges = list(table.merged_ranges)
                 data_started=False
                 for r,row in enumerate(raw_grid):
                     if r and _is_numeric_row_label(str(row[0] or '')):
                         data_started=True
                     if not data_started:
                         continue
+                    full_row_merge = (r + 1, 1, r + 1, len(row))
+                    if (full_row_merge in [tuple(m) for m in merged_ranges]
+                            and row[0] and not _is_numeric_row_label(str(row[0]))):
+                        try:
+                            _parse_and_validate_cell(row[0])
+                        except (ValueError, TypeError):
+                            warnings.append(f'Page {page.page_number} table {index} R{r+1}: '
+                                            f'group condition requires semantic review: {row[0]}')
+                            raw_grid[r] = [None] * len(row)
+                            merged_ranges = [m for m in merged_ranges if tuple(m) != full_row_merge]
+                            continue
                     for c in range(1,len(row)):
                         try:
                             _parse_and_validate_cell(row[c])
@@ -156,9 +234,17 @@ def ocr_document(path, **kwargs):
                             warnings.append(f'Page {page.page_number} table {index} R{r+1}C{c+1}: '
                                             f'unrecognized numeric cell {row[c]!r}; stored null')
                             row[c]=None
-                grid, notes = map_raw_grid_to_table_grid(raw_grid, merged_ranges=table.merged_ranges)
+                grid, notes = map_raw_grid_to_table_grid(raw_grid, merged_ranges=merged_ranges)
                 warnings.extend(f'Page {page.page_number} table {index}: {n}' for n in notes)
                 header_text=table_header_lines(page,table,contexts)
+                numbers = {m.group(1).upper() for line in header_text
+                           if (m := _CARD_TITLE.match(line))}
+                if not numbers:
+                    warnings.append(f'Page {page.page_number} table {index}: card number not found; manual review required')
+                if len(numbers) > 1:
+                    warnings.append(f'Page {page.page_number} table {index}: conflicting card numbers: '
+                                    + ', '.join(sorted(numbers)))
+                    header_text = [line for line in header_text if not _CARD_TITLE.match(line)]
                 if not header_text:
                     warnings.append(f'Page {page.page_number} table {index}: no local header found')
                 header = parse_card_header(header_text,fallback_stem=Path(path).stem)

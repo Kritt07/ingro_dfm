@@ -28,7 +28,7 @@ def test_table_failure_does_not_drop_neighbor(monkeypatch):
     monkeypatch.setattr('normdoc2json.ocr._pages',lambda *a:iter([ImagePage('x',1,image,(300,300))]))
     regions=[((0,0,100,100),[]),((150,0,250,100),[])]
     monkeypatch.setattr('normdoc2json.ocr.detect_grid',lambda a:(regions,a))
-    def recognize(regions,*args):
+    def recognize(regions,*args,**kwargs):
         if regions[0][0][0]==0:raise TimeoutError('bad table')
         return []
     monkeypatch.setattr('normdoc2json.ocr.recognize_cells',recognize)
@@ -53,7 +53,8 @@ def test_header_ocr_keeps_resolution_and_separate_cells():
             calls.append(image.shape)
             return [OCRWord('L <= 20',(20,20,70,50),.95,(1,1,1))]
     words=recognize_cells([((0,0,400,200),[(0,0,200,200),(200,0,400,200)])],image,Engine())
-    assert len(calls)==2 and all(h>100 for h,w in calls)
+    # Each cell is read independently in cleaned and baseline variants.
+    assert len(calls)==4 and all(h>100 for h,w in calls)
     assert len(words)==2 and words[0].bbox[0]<200<words[1].bbox[0]
 
 
@@ -67,6 +68,6 @@ def test_header_diagnostics_reach_document(monkeypatch):
     monkeypatch.setattr("normdoc2json.ocr.table_header_lines", lambda *a: ["Card"])
     monkeypatch.setattr("norm_importer.header_parser.parse_card_header", lambda *a, **k: header)
     doc = ocr_document("scan.png")
-    assert doc.source_metadata.warnings == ["Page 2 table 1: Unrecognized explicit formula"]
+    assert "Page 2 table 1: Unrecognized explicit formula" in doc.source_metadata.warnings
     assert doc.source_metadata.requires_manual_review
     assert len(doc.cards) == 1

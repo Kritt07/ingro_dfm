@@ -24,19 +24,45 @@ class PreparedPage:
         return bool(self.warnings)
 
 
+def orient_page(page: ImagePage, engine) -> ImagePage:
+    """Apply a confident quarter turn before any geometric transformation."""
+    if page.image is None or not hasattr(engine, 'orientation'):
+        return page
+    angle, confidence = engine.orientation(page.image)
+    if angle not in (90,180,270) or confidence < 5:
+        return page
+    image = np.ascontiguousarray(np.rot90(page.image, -(angle//90)))
+    dpi = page.dpi[::-1] if page.dpi and angle in (90,270) else page.dpi
+    return ImagePage(page.source_file,page.page_number,image,dpi,
+                     page.warnings+[f'Page orientation corrected clockwise {angle} degrees'])
+
+
 def _deskew(gray: np.ndarray) -> tuple[np.ndarray, float, list[str]]:
-    edges = cv2.Canny(gray, 50, 150)
-    length = max(20, min(gray.shape) // 8)
+    factor = min(1., 1600 / max(gray.shape))
+    probe = cv2.resize(gray, None, fx=factor, fy=factor, interpolation=cv2.INTER_AREA)
+    edges = cv2.Canny(probe, 50, 150)
+    length = max(20, min(probe.shape) // 8)
     lines = cv2.HoughLinesP(edges, 1, np.pi / 1800, threshold=30,
                             minLineLength=length, maxLineGap=10)
     angles = []
+    horizontal_angles = []
     if lines is not None:
         for x1, y1, x2, y2 in lines.reshape(-1, 4):
+            # Scanner frames can dominate the vote while the printed table is
+            # tilted inside them. Prefer internal horizontal rules when present.
+            h, w = probe.shape
+            if (max(x1, x2) < .08*w or min(x1, x2) > .92*w or
+                    max(y1, y2) < .08*h or min(y1, y2) > .92*h):
+                continue
             angle = math.degrees(math.atan2(float(y2-y1), float(x2-x1)))
+            if abs(angle) <= 20:
+                horizontal_angles.append(angle)
             # Горизонтальные и вертикальные линии дают общую оценку наклона.
             angle = (angle + 45) % 90 - 45
             if abs(angle) <= 20:
                 angles.append(angle)
+    if len(horizontal_angles) >= 3:
+        angles = horizontal_angles
     if len(angles) < 3:
         return gray, 0.0, ['Недостаточно линий для надёжного определения наклона']
     angle = float(np.median(angles))

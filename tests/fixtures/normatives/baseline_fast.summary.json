@@ -1,0 +1,9 @@
+{
+  "test_outcomes": {
+    "passed": 31,
+    "failed": 27
+  },
+  "unique_live_pages": 0,
+  "by_book": {},
+  "note": "Numeric counts cover manually checked fragments only. Skips are not passes."
+}

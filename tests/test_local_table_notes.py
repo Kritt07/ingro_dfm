@@ -102,6 +102,17 @@ def test_text_without_geometry_is_retained_only_in_diagnostics():
     assert any('missing coordinates' in w and NOTE_A in w for w in warnings)
 
 
+def test_table_without_geometry_does_not_shift_context_indices():
+    tables = [SimpleNamespace(bbox=None), SimpleNamespace(bbox=(0, 20, 200, 100))]
+    blocks = [TextBlock((0, 0, 200, 15), 'Карта 02. Фрезерование'),
+              TextBlock((0, 110, 200, 130), NOTE_A)]
+    contexts, warnings = assign_table_context(tables, blocks)
+    assert contexts[0].header_lines == contexts[0].note_lines == []
+    assert contexts[1].header_lines == ['Карта 02. Фрезерование']
+    assert contexts[1].note_lines == [NOTE_A]
+    assert warnings == []
+
+
 def test_gap_without_next_card_title_does_not_guess_note_owner():
     boxes, _ = two_cards('vertical')
     contexts, warnings = assign_table_context([SimpleNamespace(bbox=b) for b in boxes],

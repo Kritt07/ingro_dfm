@@ -2,6 +2,7 @@
 import csv
 import io
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -39,9 +40,12 @@ class TesseractEngine:
             tessdata = Path(__file__).resolve().parents[1]/'.ocr_models'
         self.options = ['--tessdata-dir', str(tessdata)] if tessdata else []
         available = self._run(['--list-langs', *self.options]).splitlines()
+        self.osd_options = self.options if 'osd' in available else []
         missing = set(lang.split('+')) - set(available)
         if missing:
             raise RuntimeError('Missing Tesseract languages: ' + ', '.join(sorted(missing)))
+        self.header_lang = ('rus+Latin' if 'rus' in lang.split('+') else 'Latin') if (
+            'Latin' in available and set(lang.split('+')) <= {'rus', 'eng'}) else None
 
     def _run(self, args: list[str]) -> str:
         result = subprocess.run([self.executable, *args], capture_output=True,
@@ -51,12 +55,12 @@ class TesseractEngine:
             raise RuntimeError(result.stderr.strip() or 'Tesseract failed')
         return result.stdout
 
-    def recognize(self, image, psm=6):
+    def recognize(self, image, psm=6, *, lang=None):
         """Recognize an entire image, returning original words and confidence."""
         with tempfile.TemporaryDirectory(prefix='ingro_ocr_') as folder:
             path = Path(folder) / 'page.png'
             Image.fromarray(image).save(path, dpi=(300, 300))
-            raw = self._run([str(path), 'stdout', *self.options, '-l', self.lang,
+            raw = self._run([str(path), 'stdout', *self.options, '-l', lang or self.lang,
                              '--oem', '1', '--psm', str(psm), '-c', 'tessedit_create_tsv=1'])
         words = []
         for row in csv.DictReader(io.StringIO(raw), delimiter='\t', quoting=csv.QUOTE_NONE):
@@ -67,3 +71,28 @@ class TesseractEngine:
                                  max(0., min(1., float(row['conf']) / 100)),
                                  (int(row['block_num']), int(row['par_num']), int(row['line_num']))))
         return words
+
+    def recognize_header(self, image, psm=6):
+        """Use the broader Latin alphabet only for mixed-script table headers."""
+        return self.recognize(image, psm=psm, lang=self.header_lang)
+
+    def orientation(self, image):
+        """Clockwise correction and confidence from the system OSD model.
+
+        OSD is optional and independent of the offline text language bundle.
+        Missing models or insufficient text leave orientation unresolved.
+        """
+        with tempfile.TemporaryDirectory(prefix='ingro_orientation_') as folder:
+            path = Path(folder) / 'page.png'
+            probe = Image.fromarray(image)
+            probe.thumbnail((2200,2200))
+            probe.save(path, dpi=(150,150))
+            try:
+                raw = self._run([str(path), 'stdout', *self.osd_options, '--psm', '0', '-l', 'osd'])
+            except (RuntimeError, subprocess.TimeoutExpired):
+                return 0, 0.
+        rotation = re.search(r'Rotate:\s*(\d+)',raw)
+        confidence = re.search(r'Orientation confidence:\s*([\d.]+)',raw)
+        if not rotation or not confidence:
+            return 0, 0.
+        return int(rotation[1]), float(confidence[1])
