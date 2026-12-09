@@ -16,6 +16,7 @@ class OCRTable:
     cell_bboxes: list[list[tuple[int, int, int, int] | None]]
     confidences: list[list[float | None]]
     merged_ranges: list[tuple[int, int, int, int]] = field(default_factory=list)
+    body_only: bool = False
 
 
 def _anchors(values, tolerance: float = 6.0):
@@ -294,7 +295,8 @@ def reconstruct_tables(regions, words: list[OCRWord], clean, threshold=.8):
             warnings.append(f'Table {table_index}: invalid or oversized grid')
             continue
         table = OCRTable(bbox, [[None]*cols for _ in range(rows)],
-                         [[None]*cols for _ in range(rows)], [[None]*cols for _ in range(rows)])
+                         [[None]*cols for _ in range(rows)], [[None]*cols for _ in range(rows)],
+                         body_only=getattr(cells, 'body_only', False))
         occupied = np.zeros((rows, cols), dtype=bool)
         for box in cells:
             x0, y0, x1, y1 = box

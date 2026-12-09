@@ -196,7 +196,7 @@ def table_header_lines(page, table, contexts=None):
 
 def ocr_document(path, **kwargs):
     """Build Appendix A JSON model, carrying uncertain cells into diagnostics."""
-    from norm_importer.schema import NormDocDocument, NormCard, SourceMetadata, SourceFormat, _parse_and_validate_cell
+    from norm_importer.schema import NormDocDocument, NormCard, SourceMetadata, SourceFormat, TableGrid, _parse_and_validate_cell
     from norm_importer.grid_mapper import map_raw_grid_to_table_grid, _is_numeric_row_label
     from norm_importer.header_parser import parse_card_header
     cards, warnings, confidences = [], [], []
@@ -210,7 +210,7 @@ def ocr_document(path, **kwargs):
             try:
                 raw_grid=[list(row) for row in table.values]
                 merged_ranges = list(table.merged_ranges)
-                data_started=False
+                data_started=table.body_only
                 for r,row in enumerate(raw_grid):
                     if r and _is_numeric_row_label(str(row[0] or '')):
                         data_started=True
@@ -227,14 +227,25 @@ def ocr_document(path, **kwargs):
                             raw_grid[r] = [None] * len(row)
                             merged_ranges = [m for m in merged_ranges if tuple(m) != full_row_merge]
                             continue
-                    for c in range(1,len(row)):
+                    for c in range(0 if table.body_only else 1,len(row)):
                         try:
                             _parse_and_validate_cell(row[c])
                         except (ValueError,TypeError):
                             warnings.append(f'Page {page.page_number} table {index} R{r+1}C{c+1}: '
                                             f'unrecognized numeric cell {row[c]!r}; stored null')
                             row[c]=None
-                grid, notes = map_raw_grid_to_table_grid(raw_grid, merged_ranges=merged_ranges)
+                if table.body_only:
+                    # The detector recovered cell positions without axis labels.
+                    # Keep every position until the source axes are verified.
+                    grid = TableGrid(
+                        row_param_name='row_param', col_param_name='col_param',
+                        rows_range=[f'row_{i+1}' for i in range(len(raw_grid))],
+                        cols_range=[f'col_{i+1}' for i in range(len(raw_grid[0]))],
+                        values_matrix=raw_grid,
+                    )
+                    notes = ['Recovered body without verified axes; positional labels require manual review']
+                else:
+                    grid, notes = map_raw_grid_to_table_grid(raw_grid, merged_ranges=merged_ranges)
                 warnings.extend(f'Page {page.page_number} table {index}: {n}' for n in notes)
                 header_text=table_header_lines(page,table,contexts)
                 numbers = {m.group(1).upper() for line in header_text

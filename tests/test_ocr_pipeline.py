@@ -38,3 +38,19 @@ def test_bad_cell_keeps_card_and_raw_evidence(monkeypatch):
     assert table.values[1][2]=='?'
     assert document.source_metadata.requires_manual_review
     assert any("R2C3" in w and "'?'" in w for w in document.source_metadata.warnings)
+
+
+def test_recovered_body_retains_first_row_and_column(monkeypatch):
+    from normdoc2json.ocr import OCRPage, ocr_document
+    from normdoc2json.ocr_tables import OCRTable
+
+    table = OCRTable((0, 0, 100, 100), [['3,6', '4,6'], ['4,5', '?']], [], [], body_only=True)
+    page = OCRPage('scan.png', 1, [table])
+    monkeypatch.setattr('normdoc2json.ocr.iter_ocr_pages', lambda *args, **kwargs: [page])
+    document = ocr_document('scan.png')
+    grid = document.cards[0].table_grid
+    assert grid.values_matrix == [[3.6, 4.6], [4.5, None]]
+    assert grid.rows_range == ['row_1', 'row_2']
+    assert grid.cols_range == ['col_1', 'col_2']
+    assert document.source_metadata.requires_manual_review
+    assert any('without verified axes' in w for w in document.source_metadata.warnings)
