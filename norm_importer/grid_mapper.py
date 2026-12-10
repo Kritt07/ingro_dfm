@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Tuple
 
-from norm_importer.schema import AxisCondition, TableGrid
+from norm_importer.schema import AxisCondition, CellValue, TableGrid, _parse_and_validate_cell
 
 AXIS_KEYWORDS: List[Tuple[str, str]] = [
     (r"диаметр|\bD\b|[Ø∅⌀]", "diameter_d_mm"),
@@ -167,7 +167,8 @@ def map_raw_grid_to_table_grid(
     ]
     if merged_ranges is not None:
         cleaned_grid = _expand_merged_cells(cleaned_grid, merged_ranges)
-    cleaned_grid = [row for row in cleaned_grid if any(row)]
+    source_rows = [idx for idx, row in enumerate(cleaned_grid, start=1) if any(row)]
+    cleaned_grid = [cleaned_grid[idx - 1] for idx in source_rows]
 
     if len(cleaned_grid) < 2 or len(cleaned_grid[0]) < 2:
         raise ValueError("Сырая таблица должна содержать минимум 2 строки и 2 столбца.")
@@ -281,7 +282,7 @@ def map_raw_grid_to_table_grid(
         warnings.append("Часть заголовков столбцов представлена строковыми или составными метками.")
 
     rows_range: List[float | str] = []
-    values_matrix: List[List[str]] = []
+    values_matrix: List[List[CellValue]] = []
     row_conditions = _explicit_conditions([left_header_text, *(row[0] for row in padded_data)])
     mixed_row_conditions = len(row_conditions) > 1
     if mixed_row_conditions:
@@ -304,7 +305,18 @@ def map_raw_grid_to_table_grid(
         else:
             rows_range.append(row_label if mixed_row_conditions else _parse_axis_label(row_label, warnings, "строки"))
 
-        values_matrix.append(row_cells)
+        values = []
+        for col_idx, cell in enumerate(row_cells, start=2):
+            try:
+                value = _parse_and_validate_cell(cell)
+            except (TypeError, ValueError):
+                warnings.append(
+                    f"R{source_rows[data_start_idx + r_idx - 1]}C{col_idx}: "
+                    f"unrecognized numeric cell {cell!r}; stored null"
+                )
+                value = None
+            values.append(value)
+        values_matrix.append(values)
 
     if not rows_range:
         raise ValueError("После фильтрации пустых строк не осталось ни одной строки данных.")

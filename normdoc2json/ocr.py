@@ -266,6 +266,9 @@ def ocr_document(path, **kwargs):
                             warnings.append(f'Page {page.page_number} table {index} R{r+1}C{c+1}: '
                                             f'possible border in {row[c]!r}; verify numeric value')
                             row[c] = token.group(1)
+                        if not table.body_only:
+                            # The mapper identifies the final data cells after expanding merges.
+                            continue
                         try:
                             _parse_and_validate_cell(row[c])
                         except (ValueError,TypeError):
