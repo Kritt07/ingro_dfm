@@ -70,10 +70,19 @@ def iter_ocr_pages(path, *, lang='rus+eng', engine=None, debug_dir=None,
             page = orient_page(page, engine)
             rectified = rectify_table_plane(page)
             prepared = preprocess_page(rectified,max_pixels=max_pixels,deskew=rectified is page)
-            result.warnings.extend(prepared.warnings)
             if prepared.image is not None:
-                result.image_shape = prepared.image.shape
                 regions, clean = detect_grid(prepared.image)
+                # An internal quadrilateral on a flat scan can look like the page
+                # plane. Keep a substantially better resolved grid on the original.
+                largest = max((len(cells) for _, cells in regions), default=0)
+                if rectified is not page and largest < 24:
+                    flat = preprocess_page(page, max_pixels=max_pixels)
+                    if flat.image is not None:
+                        flat_regions, flat_clean = detect_grid(flat.image)
+                        if max((len(c) for _, c in flat_regions), default=0) >= max(24, 3 * largest):
+                            prepared, regions, clean = flat, flat_regions, flat_clean
+                            result.warnings.append('Used deskewed scan: perspective transform lost grid dividers')
+                result.image_shape = prepared.image.shape
                 try:
                     words = engine.recognize(clean)
                 except Exception as exc:
@@ -118,6 +127,7 @@ def iter_ocr_pages(path, *, lang='rus+eng', engine=None, debug_dir=None,
                     canvas.save(destination / f'{Path(path).name}.page-{page.page_number:04d}.png')
                     (destination / f'{Path(path).name}.page-{page.page_number:04d}.json').write_text(
                         json.dumps(asdict(result),ensure_ascii=False,indent=2),encoding='utf-8')
+            result.warnings.extend(prepared.warnings)
         except Exception as exc:
             result.warnings.append(f'OCR page failed: {exc}')
         for warning in result.warnings:
@@ -206,6 +216,41 @@ def table_header_lines(page, table, contexts=None):
     return list(dict.fromkeys(lines))
 
 
+def _captioned_figures(page):
+    """Associate printed figure captions with the artwork above or beside them."""
+    figures = []
+    for line in ocr_text_lines(page.blocks):
+        if not re.match(r'^\s*(?:рис\.?|ис)\s*\d', line.text, re.I):
+            continue
+        x, y, right, bottom = line.bbox
+        height = max(1, bottom - y)
+        candidates = []
+        for table in page.tables:
+            a, b, c, d = table.bbox
+            overlap = min(c, right) - max(a, x)
+            below = overlap > 0 and 0 <= y - d <= 6 * height
+            beside = 0 <= a - right <= 3 * height and b < y and abs(d - bottom) <= 4 * height
+            if below or beside:
+                gap = y - d if below else a - right
+                candidates.append((gap, -(c-a)*(d-b), table.bbox))
+        if candidates:
+            figures.append(min(candidates)[2])
+    return figures
+
+
+def _textual_body(table):
+    # Distinct cells avoid counting a merged title once per covered slot.
+    values = {str(v).strip() for row in table.values[1:] for v in row[1:] if v}
+    words = [s for s in values if re.search(r'[А-Яа-яЁёA-Za-z]{3}', s)]
+    return len(words) >= 4 and len(words) * 2 >= len(values)
+
+
+def _has_numeric_rows(table):
+    rows = table.values if table.body_only else table.values[1:]
+    return sum(sum(bool(re.fullmatch(r'[+-]?\d+(?:[.,]\d+)?', str(cell).strip()))
+                   for cell in row[1:]) >= 2 for row in rows) >= 2
+
+
 def ocr_document(path, **kwargs):
     """Build Appendix A JSON model, carrying uncertain cells into diagnostics."""
     from norm_importer.schema import NormDocDocument, NormCard, SourceMetadata, SourceFormat, TableGrid, _parse_and_validate_cell
@@ -217,12 +262,20 @@ def ocr_document(path, **kwargs):
         if page.confidence is not None:
             confidences.append(page.confidence)
         contexts, context_warnings = assign_table_context(page.tables, ocr_text_lines(page.blocks))
+        figures = _captioned_figures(page)
         warnings.extend(f'Page {page.page_number}: {w}' for w in context_warnings)
         header_boxes = {tuple(header.bbox) for body in page.tables
                         if (header := _retained_header(page, body)) is not None}
         for index, table in enumerate(page.tables,1):
             if not table.body_only and tuple(table.bbox) in header_boxes:
                 continue  # Consumed as context when the linked body is exported.
+            x, y, right, bottom = table.bbox
+            if (any(a <= x and b <= y and right <= c and bottom <= d for a,b,c,d in figures)
+                    and not _has_numeric_rows(table)
+                    and not any(_CARD_TITLE.match(s) for s in table_header_lines(page, table, contexts))):
+                warnings.append(f'Page {page.page_number} region {table.bbox}: captioned figure; '
+                                'drawing dimensions are not a numeric table')
+                continue
             try:
                 raw_grid=[list(row) for row in table.values]
                 merged_ranges = [tuple(span) for span in table.merged_ranges]
@@ -288,6 +341,27 @@ def ocr_document(path, **kwargs):
                 else:
                     grid, notes = map_raw_grid_to_table_grid(raw_grid, merged_ranges=merged_ranges)
                 warnings.extend(f'Page {page.page_number} table {index}: {n}' for n in notes)
+                if not any(v is not None for row in grid.values_matrix for v in row):
+                    # The contour detector can split a wide illustration panel
+                    # vertically through the drawing. Use the panel's row extent.
+                    nested = any(
+                        box and box[1] <= y and bottom <= box[3]
+                        and min(right, box[2]) > max(x, box[0])
+                        for outer in page.tables if outer.bbox != table.bbox
+                        and outer.bbox[0] <= x and outer.bbox[1] <= y
+                        and right <= outer.bbox[2] and bottom <= outer.bbox[3]
+                        for row_boxes in outer.cell_bboxes for box in row_boxes
+                    )
+                    if nested:
+                        warnings.append(f'Page {page.page_number} table {index}: nonnumeric contours '
+                                        f'inside an enclosing table panel at {table.bbox}; review illustration')
+                        continue
+                    if _textual_body(table):
+                        warnings.append(f'Page {page.page_number} table {index} at {table.bbox}: '
+                                        'textual body without numeric norms; retained in OCR diagnostics')
+                        continue
+                    warnings.append(f'Page {page.page_number} table {index}: no numeric body found at '
+                                    f'{table.bbox}; check source for illustration, reference text or OCR loss')
                 header_text=table_header_lines(page,table,contexts)
                 numbers = {m.group(1).upper() for line in header_text
                            if (m := _CARD_TITLE.match(line))}

@@ -174,6 +174,45 @@ def _grid_cells(contours, horizontal, vertical):
                      sorted(set(warnings)), ocr_boxes)
 
 
+def _extend_open_edges(cells, bbox, horizontal, vertical):
+    """Include open outer rows/columns where several dividers reach the same edge."""
+    x0, y0, x1, y1 = bbox
+    xs, ys = cells.xs.copy(), cells.ys.copy()
+    original = (xs[0], ys[0], xs[-1], ys[-1])
+    for edges, low, high, cross, mask, is_horizontal in (
+        (ys, y0, y1, xs, vertical, False),
+        (xs, x0, x1, ys, horizontal, True),
+    ):
+        for boundary, anchor in ((low, edges[0]), (high, edges[-1])):
+            a, b = sorted((boundary, anchor))
+            if b - a < 12:
+                continue
+            supports = [_edge_support(mask, line, a, b, horizontal=is_horizontal)
+                        for line in cross]
+            if sum(s > .65 for s in supports) >= 3:
+                edges.append(boundary)
+        edges.sort()
+    if xs == cells.xs and ys == cells.ys:
+        return cells
+    extra = []
+    for top, bottom in zip(ys, ys[1:]):
+        for left, right in zip(xs, xs[1:]):
+            if (left >= original[0] and top >= original[1]
+                    and right <= original[2] and bottom <= original[3]):
+                continue
+            sides = [_edge_support(horizontal, y, left, right, horizontal=True)
+                     for y in (top, bottom)]
+            sides.extend(_edge_support(vertical, x, top, bottom, horizontal=False)
+                         for x in (left, right))
+            if sum(s > .6 for s in sides) >= 2:
+                extra.append((left, top, right, bottom))
+    if not extra:
+        return cells
+    return GridCells([*cells, *extra], xs, ys,
+                     [*cells.warnings, 'Open outer cells inferred from extended dividers; review borders'],
+                     cells.ocr_boxes)
+
+
 def detect_grid(image):
     """Find closed cell interiors and remove only long grid strokes for OCR."""
     ink = 255-image
@@ -205,7 +244,8 @@ def detect_grid(image):
             if len(cell_contours) >= 3:
                 cells = _grid_cells(cell_contours, horizontal, vertical)
                 if cells:
-                    regions.append(((x, y, x+w, y+h), cells))
+                    bbox = (x, y, x+w, y+h)
+                    regions.append((bbox, _extend_open_edges(cells, bbox, horizontal, vertical)))
     clean = image.copy()
     clean[cv2.dilate(lines,np.ones((3,3),np.uint8)) > 0] = 255
     from .partial_tables import recover_bodies
@@ -286,10 +326,58 @@ def detect_grid(image):
     return sorted(regions, key=lambda r: (r[0][1], r[0][0])), clean
 
 
+def _split_multiline_numeric_row(cells, words):
+    """Split an unruled body band only when independent columns repeat numeric lines."""
+    heights = np.diff(cells.ys)
+    if len(heights) < 2:
+        return cells
+    cuts = []
+    for top, bottom in zip(cells.ys, cells.ys[1:]):
+        if bottom - top < 1.5 * np.median(heights):
+            continue
+        boxes = [box for box in cells if box[1] == top and box[3] == bottom]
+        evidence = []
+        for word in words:
+            if not re.fullmatch(r'[+-]?\d+(?:[.,]\d+)?', word.text):
+                continue
+            x, y, right, low = word.bbox
+            cx, cy = (x + right) / 2, (y + low) / 2
+            if not top <= cy < bottom:
+                continue
+            col = next((i for i, box in enumerate(boxes) if box[0] <= cx < box[2]), None)
+            if col is not None:
+                evidence.append((cy, col, low - y))
+        if not evidence:
+            continue
+        tolerance = max(3, np.median([h for _, _, h in evidence]) * .6)
+        bands = []
+        for center, col, _ in sorted(evidence):
+            if not bands or center - np.median([y for y, _ in bands[-1]]) > tolerance:
+                bands.append([])
+            bands[-1].append((center, col))
+        columns = [{c for _, c in band} for band in bands]
+        if (len(bands) < 3 or sum(len(s) >= 2 for s in columns) < 2
+                or sum(sum(c in s for s in columns) >= 3 for c in set.union(*columns)) < 2):
+            continue
+        centers = [np.median([y for y, _ in band]) for band in bands]
+        cuts.extend(round((a + b) / 2) for a, b in zip(centers, centers[1:]))
+    if not cuts:
+        return cells
+    expanded = []
+    for x, y, right, low in cells:
+        edges = [y, *(cut for cut in cuts if y < cut < low), low]
+        expanded.extend((x, a, right, b) for a, b in zip(edges, edges[1:]))
+    return GridCells(expanded, cells.xs, sorted([*cells.ys, *cuts]),
+                     [*cells.warnings, 'Unruled numeric rows inferred from OCR baselines; review alignment'],
+                     cells.ocr_boxes, cells.body_only, cells.header_bbox)
+
+
 def reconstruct_tables(regions, words: list[OCRWord], clean, threshold=.8):
     """Assign OCR words to cells, retaining blanks and confidence diagnostics."""
     tables, warnings, assigned = [], [], set()
     for table_index, (bbox, cells) in enumerate(regions, 1):
+        if isinstance(cells, GridCells) and not cells.body_only:
+            cells = _split_multiline_numeric_row(cells, words)
         xs = cells.xs if isinstance(cells, GridCells) else _anchors([v for c in cells for v in (c[0], c[2])])
         ys = cells.ys if isinstance(cells, GridCells) else _anchors([v for c in cells for v in (c[1], c[3])])
         warnings.extend(f'Table {table_index}: {w}' for w in getattr(cells, 'warnings', ()))
