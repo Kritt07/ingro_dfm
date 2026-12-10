@@ -31,7 +31,20 @@ def _load_json_cached(path_str: str) -> Dict[str, Any]:
     path = Path(path_str)
     logger.debug("Загрузка JSON справочника: %s", path)
     with path.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
+         data = json.load(fh)
+
+    if isinstance(data, dict) and "schema_version" in data and "cards" in data:
+        from norm_importer.core_adapter import adapt_norm_doc_for_calc_engine
+        from norm_importer.schema import NormDocDocument
+
+        norm_doc = NormDocDocument.model_validate(data)
+        return adapt_norm_doc_for_calc_engine(norm_doc)
+
+    return data
+
+def load_norm_cards_json(path: Path | str) -> Dict[str, Any]:
+    """Загружает JSON-файл нормативов (как старого формата, так и контракта Приложения А NormDoc2JSON)."""
+    return _load_json_cached(str(Path(path).resolve()))
 
 
 def clear_database_cache() -> None:
@@ -39,8 +52,9 @@ def clear_database_cache() -> None:
     _load_json_cached.cache_clear()
 
 
-def load_turning_db() -> Dict[str, Any]:
-    return _load_json_cached(str(_resolve_card_path("Нормативы_токарные.json")))
+def load_turning_db(custom_path: Optional[Path] = None) -> Dict[str, Any]:
+    target = custom_path if custom_path is not None else _resolve_card_path("Нормативы_токарные.json")
+    return _load_json_cached(str(target))
 
 
 def load_milling_db() -> Dict[str, Any]:
