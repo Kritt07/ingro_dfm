@@ -1,12 +1,11 @@
 """Загрузчик справочников и базы знаний ИнГРО v2.0."""
-
-from __future__ import annotations
-
 import json
 import logging
+import os
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterator, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -25,37 +24,73 @@ def _resolve_card_path(filename: str) -> Path:
         return fallback
     raise FileNotFoundError(f"Файл справочника не найден: {primary} / {fallback}")
 
+_ACTIVE_IMPORTED_TURNING_DB: Optional[Path] = None
 
-@lru_cache(maxsize=8)
-def _load_json_cached(path_str: str) -> Dict[str, Any]:
+@contextmanager
+def use_imported_turning_db(json_path: Optional[Path | str]) -> Iterator[None]:
+    """Временно переключает штатный load_turning_db() на импортированный JSON-файл нормативов."""
+    prev = os.environ.get("INGRO_IMPORTED_TURNING_DB")
+    if json_path is not None:
+        os.environ["INGRO_IMPORTED_TURNING_DB"] = str(Path(json_path).resolve())
+    else:
+        os.environ.pop("INGRO_IMPORTED_TURNING_DB", None)
+    try:
+        yield
+    finally:
+        if prev is not None:
+            os.environ["INGRO_IMPORTED_TURNING_DB"] = prev
+        else:
+            os.environ.pop("INGRO_IMPORTED_TURNING_DB", None)
+
+
+def _import_norm_adapter():
+    import sys
+    pkg_root = str(PACKAGE_ROOT)
+    if pkg_root not in sys.path:
+        sys.path.insert(0, pkg_root)
+    from norm_importer.core_adapter import adapt_norm_doc_for_calc_engine
+    from norm_importer.schema import NormDocDocument
+    return NormDocDocument, adapt_norm_doc_for_calc_engine
+
+
+@lru_cache(maxsize=16)
+def _load_json_by_stat(path_str: str, mtime_ns: int, size_bytes: int) -> Dict[str, Any]:
     path = Path(path_str)
-    logger.debug("Загрузка JSON справочника: %s", path)
+    logger.debug("Загрузка JSON справочника: %s (mtime=%s, size=%s)", path, mtime_ns, size_bytes)
     with path.open("r", encoding="utf-8") as fh:
-         data = json.load(fh)
+        data = json.load(fh)
 
     if isinstance(data, dict) and "schema_version" in data and "cards" in data:
-        from norm_importer.core_adapter import adapt_norm_doc_for_calc_engine
-        from norm_importer.schema import NormDocDocument
-
+        NormDocDocument, adapt_norm_doc_for_calc_engine = _import_norm_adapter()
         norm_doc = NormDocDocument.model_validate(data)
         return adapt_norm_doc_for_calc_engine(norm_doc)
 
     return data
 
+
+def _load_json_cached(path_str: str) -> Dict[str, Any]:
+    path = Path(path_str).resolve()
+    st = path.stat()
+    return _load_json_by_stat(str(path), st.st_mtime_ns, st.st_size)
+
+
 def load_norm_cards_json(path: Path | str) -> Dict[str, Any]:
-    """Загружает JSON-файл нормативов (как старого формата, так и контракта Приложения А NormDoc2JSON)."""
+    """Загружает JSON-файл нормативов (старого формата или контракта Приложения А NormDoc2JSON)."""
     return _load_json_cached(str(Path(path).resolve()))
 
 
 def clear_database_cache() -> None:
-    """Сбрасывает кэш JSON-файлов (например, после калибровки весов)."""
-    _load_json_cached.cache_clear()
-
+    """Сбрасывает кэш JSON-файлов."""
+    _load_json_by_stat.cache_clear()
 
 def load_turning_db(custom_path: Optional[Path] = None) -> Dict[str, Any]:
-    target = custom_path if custom_path is not None else _resolve_card_path("Нормативы_токарные.json")
+    if custom_path is not None:
+        target = Path(custom_path).resolve()
+    elif os.environ.get("INGRO_IMPORTED_TURNING_DB"):
+        target = Path(os.environ["INGRO_IMPORTED_TURNING_DB"]).resolve()
+    else:
+        target = _resolve_card_path("Нормативы_токарные.json")
     return _load_json_cached(str(target))
-
 
 def load_milling_db() -> Dict[str, Any]:
     return _load_json_cached(str(_resolve_card_path("Библиотека_фрезерные.json")))
