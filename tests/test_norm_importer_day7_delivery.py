@@ -5,7 +5,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-import pytest
+from contextvars import Context
 
 from database.loader import (
     load_norm_cards_json,
@@ -65,6 +65,8 @@ def test_day7_json_schema_generation_and_spec_files():
     assert "cards" in schema_dict["properties"]
     assert "source_metadata" in schema_dict["properties"]
 
+    schema_file = Path("norm_importer/normdoc_schema.json")
+    assert json.loads(schema_file.read_text(encoding="utf-8")) == schema_dict
     assert Path("JSON_SCHEMA_SPEC.md").exists()
     assert Path("requirements.txt").exists()
 
@@ -118,6 +120,21 @@ def test_day7_cache_invalidates_on_file_overwrite(tmp_path: Path):
     assert db2_a["karta36"]["rows"][0]["times"]["20"] == 0.99
     assert db2_b["karta36"]["rows"][0]["times"]["20"] == 0.99
 
+
+def test_imported_db_is_local_to_calculation(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("INGRO_IMPORTED_TURNING_DB", raising=False)
+    default = load_turning_db()
+    path = tmp_path / "imported.json"
+    _build_karta36_doc(0.33).to_json_file(str(path))
+    with use_imported_turning_db(path):
+        assert load_turning_db()["karta36"]["rows"][0]["times"]["20"] == 0.33
+        assert Context().run(load_turning_db) == default
+        with use_imported_turning_db(None):
+            assert load_turning_db() == default
+        assert load_turning_db() != default
+    assert load_turning_db() == default
+
+
 def _write_full_turning_bundle(out_path: Path, base_turning: dict, override_k36_value: float | None = None) -> Path:
     """Формирует полный комплект токарных карт в контракте Приложения А (karta36, karta41, karta43, karta58)."""
     cards: list[NormCard] = []
@@ -141,7 +158,7 @@ def _write_full_turning_bundle(out_path: Path, base_turning: dict, override_k36_
         cols_range = [float(k) for k in col_keys]
         matrix = [[float(r["times"][ck]) for ck in col_keys] for r in unique_rows]
 
-        if override_k36_value is not None:
+        if key == "karta36" and override_k36_value is not None:
             for r_i in range(len(matrix)):
                 for c_i in range(len(matrix[r_i])):
                     matrix[r_i][c_i] = override_k36_value
@@ -218,4 +235,3 @@ def test_day7_shaft_calculation_uses_imported_cards_and_reacts_to_cell_change(tm
     print(f"imported_min_1={imported_min_1} min, imported_min_2={imported_min_2} min")
     assert imported_min_2 != imported_min_1
     assert imported_min_2 > imported_min_1
-

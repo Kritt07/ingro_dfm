@@ -1,8 +1,13 @@
 """Загрузчик справочников и базы знаний ИнГРО v2.0."""
+
+from __future__ import annotations
+
 import json
 import logging
 import os
+import sys
 from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Iterator, Optional
@@ -24,27 +29,25 @@ def _resolve_card_path(filename: str) -> Path:
         return fallback
     raise FileNotFoundError(f"Файл справочника не найден: {primary} / {fallback}")
 
-_ACTIVE_IMPORTED_TURNING_DB: Optional[Path] = None
+
+# CLI и расчётное ядро импортируют этот файл под разными именами.
+_other_loader = sys.modules.get(
+    "ingro_dfm.database.loader" if __name__ == "database.loader" else "database.loader"
+)
+_active_db = getattr(_other_loader, "_active_db", ContextVar("ingro_turning_db"))
+
 
 @contextmanager
-def use_imported_turning_db(json_path: Optional[Path | str]) -> Iterator[None]:
-    """Временно переключает штатный load_turning_db() на импортированный JSON-файл нормативов."""
-    prev = os.environ.get("INGRO_IMPORTED_TURNING_DB")
-    if json_path is not None:
-        os.environ["INGRO_IMPORTED_TURNING_DB"] = str(Path(json_path).resolve())
-    else:
-        os.environ.pop("INGRO_IMPORTED_TURNING_DB", None)
+def use_imported_turning_db(json_path: Path | str | None) -> Iterator[None]:
+    """Выбирает базу для текущего расчёта. None возвращает штатную базу."""
+    token = _active_db.set(Path(json_path).resolve() if json_path is not None else None)
     try:
         yield
     finally:
-        if prev is not None:
-            os.environ["INGRO_IMPORTED_TURNING_DB"] = prev
-        else:
-            os.environ.pop("INGRO_IMPORTED_TURNING_DB", None)
+        _active_db.reset(token)
 
 
 def _import_norm_adapter():
-    import sys
     pkg_root = str(PACKAGE_ROOT)
     if pkg_root not in sys.path:
         sys.path.insert(0, pkg_root)
@@ -83,14 +86,15 @@ def clear_database_cache() -> None:
     """Сбрасывает кэш JSON-файлов."""
     _load_json_by_stat.cache_clear()
 
-def load_turning_db(custom_path: Optional[Path] = None) -> Dict[str, Any]:
-    if custom_path is not None:
-        target = Path(custom_path).resolve()
-    elif os.environ.get("INGRO_IMPORTED_TURNING_DB"):
-        target = Path(os.environ["INGRO_IMPORTED_TURNING_DB"]).resolve()
-    else:
+
+def load_turning_db(custom_path: Path | str | None = None) -> Dict[str, Any]:
+    target = custom_path
+    if target is None:
+        target = _active_db.get(os.environ.get("INGRO_IMPORTED_TURNING_DB"))
+    if not target:
         target = _resolve_card_path("Нормативы_токарные.json")
     return _load_json_cached(str(target))
+
 
 def load_milling_db() -> Dict[str, Any]:
     return _load_json_cached(str(_resolve_card_path("Библиотека_фрезерные.json")))
