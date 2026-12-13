@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterator, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -26,21 +30,70 @@ def _resolve_card_path(filename: str) -> Path:
     raise FileNotFoundError(f"Файл справочника не найден: {primary} / {fallback}")
 
 
-@lru_cache(maxsize=8)
-def _load_json_cached(path_str: str) -> Dict[str, Any]:
+# CLI и расчётное ядро импортируют этот файл под разными именами.
+_other_loader = sys.modules.get(
+    "ingro_dfm.database.loader" if __name__ == "database.loader" else "database.loader"
+)
+_active_db = getattr(_other_loader, "_active_db", ContextVar("ingro_turning_db"))
+
+
+@contextmanager
+def use_imported_turning_db(json_path: Path | str | None) -> Iterator[None]:
+    """Выбирает базу для текущего расчёта. None возвращает штатную базу."""
+    token = _active_db.set(Path(json_path).resolve() if json_path is not None else None)
+    try:
+        yield
+    finally:
+        _active_db.reset(token)
+
+
+def _import_norm_adapter():
+    pkg_root = str(PACKAGE_ROOT)
+    if pkg_root not in sys.path:
+        sys.path.insert(0, pkg_root)
+    from norm_importer.core_adapter import adapt_norm_doc_for_calc_engine
+    from norm_importer.schema import NormDocDocument
+    return NormDocDocument, adapt_norm_doc_for_calc_engine
+
+
+@lru_cache(maxsize=16)
+def _load_json_by_stat(path_str: str, mtime_ns: int, size_bytes: int) -> Dict[str, Any]:
     path = Path(path_str)
-    logger.debug("Загрузка JSON справочника: %s", path)
+    logger.debug("Загрузка JSON справочника: %s (mtime=%s, size=%s)", path, mtime_ns, size_bytes)
     with path.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
+        data = json.load(fh)
+
+    if isinstance(data, dict) and "schema_version" in data and "cards" in data:
+        NormDocDocument, adapt_norm_doc_for_calc_engine = _import_norm_adapter()
+        norm_doc = NormDocDocument.model_validate(data)
+        return adapt_norm_doc_for_calc_engine(norm_doc)
+
+    return data
+
+
+def _load_json_cached(path_str: str) -> Dict[str, Any]:
+    path = Path(path_str).resolve()
+    st = path.stat()
+    return _load_json_by_stat(str(path), st.st_mtime_ns, st.st_size)
+
+
+def load_norm_cards_json(path: Path | str) -> Dict[str, Any]:
+    """Загружает JSON-файл нормативов (старого формата или контракта Приложения А NormDoc2JSON)."""
+    return _load_json_cached(str(Path(path).resolve()))
 
 
 def clear_database_cache() -> None:
-    """Сбрасывает кэш JSON-файлов (например, после калибровки весов)."""
-    _load_json_cached.cache_clear()
+    """Сбрасывает кэш JSON-файлов."""
+    _load_json_by_stat.cache_clear()
 
 
-def load_turning_db() -> Dict[str, Any]:
-    return _load_json_cached(str(_resolve_card_path("Нормативы_токарные.json")))
+def load_turning_db(custom_path: Path | str | None = None) -> Dict[str, Any]:
+    target = custom_path
+    if target is None:
+        target = _active_db.get(os.environ.get("INGRO_IMPORTED_TURNING_DB"))
+    if not target:
+        target = _resolve_card_path("Нормативы_токарные.json")
+    return _load_json_cached(str(target))
 
 
 def load_milling_db() -> Dict[str, Any]:
