@@ -1,0 +1,50 @@
+{
+  "vector_1_0": {
+    "exit": 0,
+    "seconds": 1.871,
+    "peak_mib": 86.51,
+    "count": 1,
+    "values_match": true,
+    "review": false,
+    "warnings": [],
+    "accepted": [
+      "karta36"
+    ]
+  },
+  "vector_2_2": {
+    "exit": 1,
+    "seconds": 2.056,
+    "peak_mib": 87.32,
+    "count": 1,
+    "values_match": true,
+    "review": true,
+    "warnings": [
+      "Page 2: no tables extracted",
+      "Page 2: Unassigned local text (ambiguous table ownership) at (50.0, 28.174999237060547, 265.2259521484375, 43.28900146484375): No table on this page. Explanatory text only."
+    ],
+    "rejected": "Документ 'vector_2_2.pdf' помечен requires_manual_review=True (предупреждений: 2). Требуется подтверждение пользователя."
+  },
+  "vector_200_0": {
+    "exit": 0,
+    "seconds": 4.497,
+    "peak_mib": 88.25,
+    "count": 200,
+    "values_match": true,
+    "review": false,
+    "warnings": [],
+    "rejected": "Несколько карт соответствуют ключу 'karta36'; требуется явный выбор."
+  },
+  "vector_200_100": {
+    "exit": 1,
+    "seconds": 4.924,
+    "peak_mib": 88.49,
+    "count": 199,
+    "values_match": true,
+    "review": true,
+    "warnings": [
+      "Page 100: no tables extracted",
+      "Page 100: Unassigned local text (ambiguous table ownership) at (50.0, 28.174999237060547, 265.2259521484375, 43.28900146484375): No table on this page. Explanatory text only."
+    ],
+    "rejected": "Документ 'vector_200_100.pdf' помечен requires_manual_review=True (предупреждений: 2). Требуется подтверждение пользователя."
+  }
+}

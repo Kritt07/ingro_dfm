@@ -1,0 +1,63 @@
+{
+  "previous_test": 129,
+  "previous_exists": 133,
+  "previous_import": 0,
+  "previous_ok": 233,
+  "previous_n": 250,
+  "used_ocr": 139,
+  "exists": 133,
+  "review": 133,
+  "identical": 133,
+  "content_ok": 129,
+  "ok": 233,
+  "n": 250,
+  "cards": 181,
+  "axes": 127,
+  "fallback": 76,
+  "notes": 2,
+  "unit_min": 133,
+  "live_ok": 240,
+  "live_n": 250,
+  "live_pages": 139,
+  "anchors": 121,
+  "anchors_match": 57,
+  "old_numeric": 8,
+  "live_failed": [],
+  "diff": [],
+  "failed": [
+    "b1_p0031",
+    "b1_p0049",
+    "b1_p0078",
+    "b1_p0166",
+    "b2_p0020",
+    "b2_p0249",
+    "b4_p0016",
+    "b4_p0019",
+    "b4_p0074",
+    "b4_p0178"
+  ],
+  "1": [
+    39,
+    39,
+    35,
+    80
+  ],
+  "2": [
+    61,
+    61,
+    59,
+    64
+  ],
+  "3": [
+    5,
+    5,
+    5,
+    6
+  ],
+  "4": [
+    34,
+    34,
+    30,
+    31
+  ]
+}
