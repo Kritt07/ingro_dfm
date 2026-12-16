@@ -24,6 +24,9 @@ def validate_export(path, expected):
     document = NormDocDocument.model_validate(data)
     ids = [card.card_id for card in document.cards]
     errors = []
+    for card in document.cards:
+        if not any(value is not None for row in card.table_grid.values_matrix for value in row):
+            errors.append(f'empty numeric matrix: {card.card_id}')
     if len(ids) != len(set(ids)):
         errors.append('duplicate card_id')
     warnings = document.source_metadata.warnings

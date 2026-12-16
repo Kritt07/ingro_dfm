@@ -8,6 +8,30 @@ from norm_importer.schema import AxisCondition, NormDocDocument, SourceFormat
 runner = CliRunner()
 
 
+def test_invalid_numeric_cell_preserves_neighboring_values_and_axes():
+    grid, warnings = map_raw_grid_to_table_grid([
+        ["D", "10", "20", "30"],
+        ["A", "0", "ИН.", "1,5"],
+        ["B", "-", "2–3", "4"],
+    ])
+    assert grid.rows_range == ["A", "B"]
+    assert grid.cols_range == [10, 20, 30]
+    assert grid.values_matrix == [[0, None, 1.5], [None, [2, 3], 4]]
+    assert "R2C3: unrecognized numeric cell 'ИН.'; stored null" in warnings
+
+
+def test_numbered_operation_above_axes_is_part_of_header():
+    grid, _ = map_raw_grid_to_table_grid([
+        ["Карта 26", ""],
+        ["2. Нарезание резьбы резцом", ""],
+        ["Диаметр резьбы", "Длина до 20"],
+        ["20", "3,10"],
+        ["24", "3,30"],
+    ], merged_ranges=[(2, 1, 2, 2)])
+    assert grid.rows_range == [20, 24]
+    assert grid.values_matrix == [[3.10], [3.30]]
+
+
 def test_detect_axis_semantics():
     """Проверка распознавания имён осей и условий ('до' / 'свыше')."""
     name1, cond1 = detect_axis_semantics("Диаметр сверла D, мм, до", "row_param")
