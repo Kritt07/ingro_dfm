@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "source_metadata": {
+    "source_file": "imported_karta36.docx",
+    "source_format": "docx",
+    "page_number": null,
+    "extraction_method": "python-docx",
+    "ocr_confidence_avg": null,
+    "requires_manual_review": false,
+    "warnings": [
+      "unreadable cell"
+    ]
+  },
+  "cards": [
+    {
+      "card_id": "IMP_CARD_36",
+      "card_title": "Карта 36. Точение наружное",
+      "applicability_conditions": {
+        "operation_type": "Точение",
+        "production_type": null,
+        "material_group": null,
+        "equipment_filter": null,
+        "tool_material": null,
+        "extra_params": {}
+      },
+      "calculation_formula": "Ttbl",
+      "result_unit": "min",
+      "table_grid": {
+        "row_param_name": "diameter_d_mm",
+        "row_condition": "up_to",
+        "col_param_name": "length_l_mm",
+        "col_condition": "up_to",
+        "rows_range": [
+          30.0,
+          60.0,
+          120.0
+        ],
+        "cols_range": [
+          20.0,
+          50.0,
+          100.0,
+          200.0
+        ],
+        "values_matrix": [
+          [
+            0.33,
+            0.44,
+            0.55,
+            0.7
+          ],
+          [
+            0.55,
+            0.66,
+            0.8,
+            0.95
+          ],
+          [
+            0.75,
+            0.9,
+            1.1,
+            1.35
+          ]
+        ]
+      },
+      "notes_and_coefficients": []
+    }
+  ]
+}

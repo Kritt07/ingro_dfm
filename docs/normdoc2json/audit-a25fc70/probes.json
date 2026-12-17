@@ -1,0 +1,1465 @@
+{
+  "unmerged": {
+    "exit": 1,
+    "json": true,
+    "review": true,
+    "warnings": [
+      "Пустой заголовок у непустого столбца 2; назначена метка 'col_2'.",
+      "Часть заголовков столбцов представлена строковыми или составными метками.",
+      "Строка данных 1: неизвестная метка оси; сохранена с меткой 'row_1'."
+    ],
+    "cards": [
+      [
+        "UNMERGED_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            20.0,
+            50.0
+          ],
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "error": "Документ 'unmerged.xlsx' помечен requires_manual_review=True (предупреждений: 3). Требуется подтверждение пользователя."
+  },
+  "implicit": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "IMPLICIT_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            90.0,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36"
+    ],
+    "lookup_D999_L999": 1.5,
+    "shaft": {
+      "THR": "KeyError 'karta60'",
+      "GRV": "KeyError 'karta50'",
+      "HOL": [
+        [
+          "ОУНВ-Св: Центрование",
+          "ОУНВ-Св: Сверление"
+        ],
+        2.1252
+      ],
+      "SLT": [
+        [
+          "FREZ2004 К.36 (шпоночный паз)"
+        ],
+        1.9454
+      ],
+      "PLN": [
+        [
+          "ЦБНТ К.36 (подрезка торца)"
+        ],
+        1.5939
+      ],
+      "CYL": "KeyError 'karta41'",
+      "CHM": "KeyError 'karta73'"
+    }
+  },
+  "base": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "BASE_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36"
+    ],
+    "lookup_D999_L999": 1.5,
+    "shaft": {
+      "THR": "KeyError 'karta60'",
+      "GRV": "KeyError 'karta50'",
+      "HOL": [
+        [
+          "ОУНВ-Св: Центрование",
+          "ОУНВ-Св: Сверление"
+        ],
+        2.1252
+      ],
+      "SLT": [
+        [
+          "FREZ2004 К.36 (шпоночный паз)"
+        ],
+        1.9454
+      ],
+      "PLN": [
+        [
+          "ЦБНТ К.36 (подрезка торца)"
+        ],
+        1.5939
+      ],
+      "CYL": "KeyError 'karta41'",
+      "CHM": "KeyError 'karta73'"
+    }
+  },
+  "speed": {
+    "exit": 1,
+    "json": true,
+    "review": true,
+    "warnings": [
+      "Неизвестная единица измерения в шапке: 'м'."
+    ],
+    "cards": [
+      [
+        "SPEED_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            90.0,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "error": "Документ 'speed.xlsx' помечен requires_manual_review=True (предупреждений: 1). Требуется подтверждение пользователя.",
+    "shaft": {
+      "THR": "UnsafeNormDocumentError Документ 'speed.xlsx' помечен requires_manual_review=True (предупреждений: ",
+      "GRV": "UnsafeNormDocumentError Документ 'speed.xlsx' помечен requires_manual_review=True (предупреждений: ",
+      "HOL": "UnsafeNormDocumentError Документ 'speed.xlsx' помечен requires_manual_review=True (предупреждений: ",
+      "SLT": "UnsafeNormDocumentError Документ 'speed.xlsx' помечен requires_manual_review=True (предупреждений: ",
+      "PLN": "UnsafeNormDocumentError Документ 'speed.xlsx' помечен requires_manual_review=True (предупреждений: ",
+      "CYL": "UnsafeNormDocumentError Документ 'speed.xlsx' помечен requires_manual_review=True (предупреждений: ",
+      "CHM": "UnsafeNormDocumentError Документ 'speed.xlsx' помечен requires_manual_review=True (предупреждений: "
+    }
+  },
+  "depth": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "DEPTH_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36"
+    ],
+    "lookup_D999_L999": 1.5
+  },
+  "drill": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "DRILL_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36"
+    ],
+    "lookup_D999_L999": 1.5,
+    "shaft": {
+      "THR": "KeyError 'karta60'",
+      "GRV": "KeyError 'karta50'",
+      "HOL": [
+        [
+          "ОУНВ-Св: Центрование",
+          "ОУНВ-Св: Сверление"
+        ],
+        2.1252
+      ],
+      "SLT": [
+        [
+          "FREZ2004 К.36 (шпоночный паз)"
+        ],
+        1.9454
+      ],
+      "PLN": [
+        [
+          "ЦБНТ К.36 (подрезка торца)"
+        ],
+        1.5939
+      ],
+      "CYL": "KeyError 'karta41'",
+      "CHM": "KeyError 'karta73'"
+    }
+  },
+  "formula": {
+    "exit": 1,
+    "json": true,
+    "review": true,
+    "warnings": [
+      "Таблица!B5: нет кэша формулы"
+    ],
+    "cards": [
+      [
+        "FORMULA_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            null,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "error": "Документ 'formula.xlsx' помечен requires_manual_review=True (предупреждений: 1). Требуется подтверждение пользователя."
+  },
+  "negative": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "NEGATIVE_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            -2.0,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36"
+    ],
+    "lookup_D999_L999": 1.5
+  },
+  "limits": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "LIMITS_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36"
+    ],
+    "lookup_D999_L999": 1.5,
+    "shaft": {
+      "THR": "KeyError 'karta60'",
+      "GRV": "KeyError 'karta50'",
+      "HOL": [
+        [
+          "ОУНВ-Св: Центрование",
+          "ОУНВ-Св: Сверление"
+        ],
+        2.1252
+      ],
+      "SLT": [
+        [
+          "FREZ2004 К.36 (шпоночный паз)"
+        ],
+        1.9454
+      ],
+      "PLN": [
+        [
+          "ЦБНТ К.36 (подрезка торца)"
+        ],
+        1.5939
+      ],
+      "CYL": "KeyError 'karta41'",
+      "CHM": "KeyError 'karta73'"
+    }
+  },
+  "filename": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "KARTA41_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta41"
+    ],
+    "error": "'karta36'",
+    "shaft": {
+      "THR": "KeyError 'karta60'",
+      "GRV": "KeyError 'karta50'",
+      "HOL": [
+        [
+          "ОУНВ-Св: Центрование",
+          "ОУНВ-Св: Сверление"
+        ],
+        2.1252
+      ],
+      "SLT": [
+        [
+          "FREZ2004 К.36 (шпоночный паз)"
+        ],
+        1.9454
+      ],
+      "PLN": "KeyError 'karta36'",
+      "CYL": "KeyError 'karta36'",
+      "CHM": "KeyError 'karta73'"
+    }
+  },
+  "duplicate": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "DUPLICATE_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ],
+      [
+        "DUPLICATE_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            7.0,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "error": "Несколько карт соответствуют ключу 'karta36'; требуется явный выбор."
+  },
+  "two": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "TWO_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36"
+    ],
+    "lookup_D999_L999": 1.5
+  },
+  "passport": {
+    "exit": 1,
+    "json": true,
+    "review": true,
+    "warnings": [
+      "Не определён параметр оси (строки) по шапке 'Версия'; использовано резервное имя 'row_param'. Требуется ручная проверка.",
+      "Не определён параметр оси (столбцы) по шапке 'Год'; использовано резервное имя 'col_param'. Требуется ручная проверка.",
+      "Часть заголовков столбцов представлена строковыми или составными метками."
+    ],
+    "cards": [
+      [
+        "PASSPORT_CARD_01",
+        "min",
+        "col_param",
+        [
+          [
+            2026.0
+          ],
+          [
+            2027.0
+          ]
+        ]
+      ],
+      [
+        "PASSPORT_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "error": "Документ 'passport.xlsx' помечен requires_manual_review=True (предупреждений: 3). Требуется подтверждение пользователя."
+  },
+  "bundle": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "BUNDLE_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            1.0,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ],
+      [
+        "BUNDLE_CARD_41",
+        "min",
+        "length_l_mm",
+        [
+          [
+            1.0,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ],
+      [
+        "BUNDLE_CARD_43",
+        "min",
+        "length_l_mm",
+        [
+          [
+            1.0,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ],
+      [
+        "BUNDLE_CARD_58",
+        "min",
+        "length_l_mm",
+        [
+          [
+            1.0,
+            1.3
+          ],
+          [
+            1.1,
+            1.5
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36",
+      "karta41",
+      "karta43",
+      "karta58"
+    ],
+    "lookup_D999_L999": 1.5,
+    "shaft": {
+      "THR": "KeyError 'karta60'",
+      "GRV": "KeyError 'karta50'",
+      "HOL": [
+        [
+          "ОУНВ-Св: Центрование",
+          "ОУНВ-Св: Сверление"
+        ],
+        2.1252
+      ],
+      "SLT": [
+        [
+          "FREZ2004 К.36 (шпоночный паз)"
+        ],
+        1.9454
+      ],
+      "PLN": [
+        [
+          "ЦБНТ К.36 (подрезка торца)"
+        ],
+        1.5939
+      ],
+      "CYL": [
+        [
+          "ЦБНТ К.36 (4 пр.)",
+          "ЦБНТ К.41",
+          "ЦБНТ К.43",
+          "ЦБНТ К.58 (круглошлиф.)"
+        ],
+        22.8217
+      ],
+      "CHM": "KeyError 'karta73'"
+    }
+  },
+  "bad_sheet": {
+    "exit": 1,
+    "json": true,
+    "review": true,
+    "warnings": [
+      "Ошибка чтения табличного файла bad.xlsx: File is not a zip file",
+      "Не удалось извлечь валидные таблицы из файла; создана карточка-заглушка."
+    ],
+    "cards": [
+      [
+        "BAD_EMPTY_01",
+        "min",
+        null,
+        [
+          [
+            null
+          ]
+        ]
+      ]
+    ],
+    "error": "Документ 'bad.xlsx' помечен requires_manual_review=True (предупреждений: 2). Требуется подтверждение пользователя."
+  },
+  "bad_pdf": {
+    "exit": 0,
+    "json": true,
+    "review": true,
+    "warnings": [
+      "Ошибка извлечения PDF broken.pdf (локальный путь исключён).",
+      "В PDF broken.pdf не удалось извлечь таблицы; создана карточка-заглушка."
+    ],
+    "cards": [
+      [
+        "BROKEN_EMPTY_01",
+        "min",
+        null,
+        [
+          [
+            null
+          ]
+        ]
+      ]
+    ],
+    "error": "Документ 'broken.pdf' помечен requires_manual_review=True (предупреждений: 2). Требуется подтверждение пользователя."
+  },
+  "bad_pdf_strict": {
+    "exit": 1,
+    "json": true,
+    "review": true,
+    "warnings": [
+      "Ошибка извлечения PDF broken.pdf (локальный путь исключён).",
+      "В PDF broken.pdf не удалось извлечь таблицы; создана карточка-заглушка."
+    ],
+    "cards": [
+      [
+        "BROKEN_EMPTY_01",
+        "min",
+        null,
+        [
+          [
+            null
+          ]
+        ]
+      ]
+    ],
+    "error": "Документ 'broken.pdf' помечен requires_manual_review=True (предупреждений: 2). Требуется подтверждение пользователя."
+  },
+  "version": {
+    "keys": [
+      "karta36"
+    ],
+    "fields": [
+      "card_id",
+      "card_title",
+      "operation_type",
+      "formula",
+      "rows"
+    ],
+    "row": {
+      "D_max": 30.0,
+      "row_max": 30.0,
+      "row_condition": "up_to",
+      "card_id": "IMP_CARD_36",
+      "formula": "Ttbl",
+      "times": {
+        "20": 0.33,
+        "50": 0.44,
+        "100": 0.55,
+        "200": 0.7
+      }
+    },
+    "beyond": 1.35
+  },
+  "warnings": {
+    "keys": [
+      "karta36"
+    ],
+    "fields": [
+      "card_id",
+      "card_title",
+      "operation_type",
+      "formula",
+      "rows"
+    ],
+    "row": {
+      "D_max": 30.0,
+      "row_max": 30.0,
+      "row_condition": "up_to",
+      "card_id": "IMP_CARD_36",
+      "formula": "Ttbl",
+      "times": {
+        "20": 0.33,
+        "50": 0.44,
+        "100": 0.55,
+        "200": 0.7
+      }
+    },
+    "beyond": 1.35
+  },
+  "review_true": {
+    "error": "Документ 'imported_karta36.docx' помечен requires_manual_review=True (предупреждений: 0). Требуется подтверждение пользователя."
+  },
+  "material": {
+    "keys": [
+      "karta36"
+    ],
+    "fields": [
+      "card_id",
+      "card_title",
+      "operation_type",
+      "formula",
+      "rows"
+    ],
+    "row": {
+      "D_max": 30.0,
+      "row_max": 30.0,
+      "row_condition": "up_to",
+      "card_id": "IMP_CARD_36",
+      "formula": "Ttbl",
+      "times": {
+        "20": 0.33,
+        "50": 0.44,
+        "100": 0.55,
+        "200": 0.7
+      }
+    },
+    "beyond": 1.35
+  },
+  "bool_axis": {
+    "keys": [
+      "karta36"
+    ],
+    "fields": [
+      "card_id",
+      "card_title",
+      "operation_type",
+      "formula",
+      "rows"
+    ],
+    "row": {
+      "D_max": 1.0,
+      "row_max": 1.0,
+      "row_condition": "up_to",
+      "card_id": "IMP_CARD_36",
+      "formula": "Ttbl",
+      "times": {
+        "20": 0.33,
+        "50": 0.44,
+        "100": 0.55,
+        "200": 0.7
+      }
+    },
+    "beyond": 1.35
+  },
+  "title_conflict": {
+    "keys": [
+      "karta36"
+    ],
+    "fields": [
+      "card_id",
+      "card_title",
+      "operation_type",
+      "formula",
+      "rows"
+    ],
+    "row": {
+      "D_max": 30.0,
+      "row_max": 30.0,
+      "row_condition": "up_to",
+      "card_id": "IMP_CARD_36",
+      "formula": "Ttbl",
+      "times": {
+        "20": 0.33,
+        "50": 0.44,
+        "100": 0.55,
+        "200": 0.7
+      }
+    },
+    "beyond": 1.35
+  },
+  "unsupported_field": {
+    "keys": [
+      "karta36"
+    ],
+    "fields": [
+      "card_id",
+      "card_title",
+      "operation_type",
+      "formula",
+      "rows"
+    ],
+    "row": {
+      "D_max": 30.0,
+      "row_max": 30.0,
+      "row_condition": "up_to",
+      "card_id": "IMP_CARD_36",
+      "formula": "Ttbl",
+      "times": {
+        "20": 0.33,
+        "50": 0.44,
+        "100": 0.55,
+        "200": 0.7
+      }
+    },
+    "beyond": 1.35
+  },
+  "rule": {
+    "error": "Карта 'IMP_CARD_36' содержит поправочные правила; ядро не применяет их через этот адаптер."
+  },
+  "control": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "CONTROL_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "CONTROL_CARD_41",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "CONTROL_CARD_43",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "CONTROL_CARD_58",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36",
+      "karta41",
+      "karta43",
+      "karta58"
+    ],
+    "lookup_D999_L999": 1.0,
+    "passport_material": "ST_Alloy",
+    "filters": {
+      "filtr_Dcut": 35.0,
+      "filtr_Lcut": 55.0,
+      "filtr_tcut": 10.5,
+      "VRT_mass_dse": 1.53,
+      "VRT_DSE_Mat": "ST_Alloy"
+    },
+    "calculation": {
+      "element_id": "CYL_006",
+      "source_norm": "ЦБНТ ОУНВ Ч.1 (Токарная)",
+      "card_ids": [
+        "ЦБНТ К.36 (4 пр.)",
+        "ЦБНТ К.41",
+        "ЦБНТ К.43",
+        "ЦБНТ К.58 (круглошлиф.)"
+      ],
+      "table_time_min": 7.0,
+      "t_hold_min": 0.0,
+      "k_hb": 1.4,
+      "k_holes": 1.0,
+      "k_rigidity": 1.0,
+      "k_blind": 1.0,
+      "k_geom_tol": 1.35,
+      "k_mat": 1.15,
+      "total_card_time_min": 15.2145,
+      "notes": []
+    }
+  },
+  "change": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "CHANGE_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            2.0
+          ]
+        ]
+      ],
+      [
+        "CHANGE_CARD_41",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "CHANGE_CARD_43",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "CHANGE_CARD_58",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36",
+      "karta41",
+      "karta43",
+      "karta58"
+    ],
+    "lookup_D999_L999": 2.0,
+    "passport_material": "ST_Alloy",
+    "filters": {
+      "filtr_Dcut": 35.0,
+      "filtr_Lcut": 55.0,
+      "filtr_tcut": 10.5,
+      "VRT_mass_dse": 1.53,
+      "VRT_DSE_Mat": "ST_Alloy"
+    },
+    "calculation": {
+      "element_id": "CYL_006",
+      "source_norm": "ЦБНТ ОУНВ Ч.1 (Токарная)",
+      "card_ids": [
+        "ЦБНТ К.36 (4 пр.)",
+        "ЦБНТ К.41",
+        "ЦБНТ К.43",
+        "ЦБНТ К.58 (круглошлиф.)"
+      ],
+      "table_time_min": 11.0,
+      "t_hold_min": 0.0,
+      "k_hb": 1.4,
+      "k_holes": 1.0,
+      "k_rigidity": 1.0,
+      "k_blind": 1.0,
+      "k_geom_tol": 1.35,
+      "k_mat": 1.15,
+      "total_card_time_min": 23.9085,
+      "notes": []
+    }
+  },
+  "wrong_unit": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "WRONG_UNIT_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            90.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_UNIT_CARD_41",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_UNIT_CARD_43",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_UNIT_CARD_58",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36",
+      "karta41",
+      "karta43",
+      "karta58"
+    ],
+    "lookup_D999_L999": 90.0,
+    "passport_material": "ST_Alloy",
+    "filters": {
+      "filtr_Dcut": 35.0,
+      "filtr_Lcut": 55.0,
+      "filtr_tcut": 10.5,
+      "VRT_mass_dse": 1.53,
+      "VRT_DSE_Mat": "ST_Alloy"
+    },
+    "calculation": {
+      "element_id": "CYL_006",
+      "source_norm": "ЦБНТ ОУНВ Ч.1 (Токарная)",
+      "card_ids": [
+        "ЦБНТ К.36 (4 пр.)",
+        "ЦБНТ К.41",
+        "ЦБНТ К.43",
+        "ЦБНТ К.58 (круглошлиф.)"
+      ],
+      "table_time_min": 363.0,
+      "t_hold_min": 0.0,
+      "k_hb": 1.4,
+      "k_holes": 1.0,
+      "k_rigidity": 1.0,
+      "k_blind": 1.0,
+      "k_geom_tol": 1.35,
+      "k_mat": 1.15,
+      "total_card_time_min": 788.9805,
+      "notes": []
+    }
+  },
+  "wrong_material": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "WRONG_MATERIAL_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_MATERIAL_CARD_41",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_MATERIAL_CARD_43",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_MATERIAL_CARD_58",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36",
+      "karta41",
+      "karta43",
+      "karta58"
+    ],
+    "lookup_D999_L999": 1.0,
+    "passport_material": "ST_Alloy",
+    "filters": {
+      "filtr_Dcut": 35.0,
+      "filtr_Lcut": 55.0,
+      "filtr_tcut": 10.5,
+      "VRT_mass_dse": 1.53,
+      "VRT_DSE_Mat": "ST_Alloy"
+    },
+    "calculation": {
+      "element_id": "CYL_006",
+      "source_norm": "ЦБНТ ОУНВ Ч.1 (Токарная)",
+      "card_ids": [
+        "ЦБНТ К.36 (4 пр.)",
+        "ЦБНТ К.41",
+        "ЦБНТ К.43",
+        "ЦБНТ К.58 (круглошлиф.)"
+      ],
+      "table_time_min": 7.0,
+      "t_hold_min": 0.0,
+      "k_hb": 1.4,
+      "k_holes": 1.0,
+      "k_rigidity": 1.0,
+      "k_blind": 1.0,
+      "k_geom_tol": 1.35,
+      "k_mat": 1.15,
+      "total_card_time_min": 15.2145,
+      "notes": []
+    }
+  },
+  "wrong_operation": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "WRONG_OPERATION_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_OPERATION_CARD_41",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_OPERATION_CARD_43",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "WRONG_OPERATION_CARD_58",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36",
+      "karta41",
+      "karta43",
+      "karta58"
+    ],
+    "lookup_D999_L999": 1.0,
+    "passport_material": "ST_Alloy",
+    "filters": {
+      "filtr_Dcut": 35.0,
+      "filtr_Lcut": 55.0,
+      "filtr_tcut": 10.5,
+      "VRT_mass_dse": 1.53,
+      "VRT_DSE_Mat": "ST_Alloy"
+    },
+    "calculation": {
+      "element_id": "CYL_006",
+      "source_norm": "ЦБНТ ОУНВ Ч.1 (Токарная)",
+      "card_ids": [
+        "ЦБНТ К.36 (4 пр.)",
+        "ЦБНТ К.41",
+        "ЦБНТ К.43",
+        "ЦБНТ К.58 (круглошлиф.)"
+      ],
+      "table_time_min": 7.0,
+      "t_hold_min": 0.0,
+      "k_hb": 1.4,
+      "k_holes": 1.0,
+      "k_rigidity": 1.0,
+      "k_blind": 1.0,
+      "k_geom_tol": 1.35,
+      "k_mat": 1.15,
+      "total_card_time_min": 15.2145,
+      "notes": []
+    }
+  },
+  "depth_axis": {
+    "exit": 0,
+    "json": true,
+    "review": false,
+    "warnings": [],
+    "cards": [
+      [
+        "DEPTH_AXIS_CARD_36",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "DEPTH_AXIS_CARD_41",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "DEPTH_AXIS_CARD_43",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ],
+      [
+        "DEPTH_AXIS_CARD_58",
+        "min",
+        "length_l_mm",
+        [
+          [
+            0.9,
+            1.3
+          ],
+          [
+            1.1,
+            1.0
+          ]
+        ]
+      ]
+    ],
+    "accepted": [
+      "karta36",
+      "karta41",
+      "karta43",
+      "karta58"
+    ],
+    "lookup_D999_L999": 1.0,
+    "passport_material": "ST_Alloy",
+    "filters": {
+      "filtr_Dcut": 35.0,
+      "filtr_Lcut": 55.0,
+      "filtr_tcut": 10.5,
+      "VRT_mass_dse": 1.53,
+      "VRT_DSE_Mat": "ST_Alloy"
+    },
+    "calculation": {
+      "element_id": "CYL_006",
+      "source_norm": "ЦБНТ ОУНВ Ч.1 (Токарная)",
+      "card_ids": [
+        "ЦБНТ К.36 (4 пр.)",
+        "ЦБНТ К.41",
+        "ЦБНТ К.43",
+        "ЦБНТ К.58 (круглошлиф.)"
+      ],
+      "table_time_min": 7.0,
+      "t_hold_min": 0.0,
+      "k_hb": 1.4,
+      "k_holes": 1.0,
+      "k_rigidity": 1.0,
+      "k_blind": 1.0,
+      "k_geom_tol": 1.35,
+      "k_mat": 1.15,
+      "total_card_time_min": 15.2145,
+      "notes": []
+    }
+  }
+}

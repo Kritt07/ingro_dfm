@@ -1,4 +1,9 @@
 .venv/
 __pycache__/
+*.py[cod]
 .pytest_cache/
 *.egg-info/
+.ocr_models/
+reports/normatives/
+reports/
+tmp

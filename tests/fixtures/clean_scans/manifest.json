@@ -1,0 +1,35 @@
+[
+  {
+    "file": "card01_scan.png",
+    "card": "card01",
+    "dpi": 300,
+    "pixels": [
+      2480,
+      3508
+    ],
+    "origin": "programmatic reconstruction of photographed teaching card",
+    "font": "arial.ttf"
+  },
+  {
+    "file": "card02_scan.png",
+    "card": "card02",
+    "dpi": 300,
+    "pixels": [
+      2480,
+      3508
+    ],
+    "origin": "programmatic reconstruction of photographed teaching card",
+    "font": "arial.ttf"
+  },
+  {
+    "file": "card03_scan.png",
+    "card": "card03",
+    "dpi": 300,
+    "pixels": [
+      2480,
+      3508
+    ],
+    "origin": "programmatic reconstruction of photographed teaching card",
+    "font": "arial.ttf"
+  }
+]

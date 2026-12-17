@@ -1,0 +1,36 @@
+{
+  "empty": {
+    "exit": 1,
+    "meta": {
+      "source_file": "empty.pdf",
+      "source_format": "pdf_vector",
+      "page_number": 1,
+      "extraction_method": "normdoc2json.pdf",
+      "ocr_confidence_avg": null,
+      "requires_manual_review": false,
+      "warnings": [
+        "Page 2: no tables extracted"
+      ]
+    },
+    "import_result": [
+      "karta36"
+    ]
+  },
+  "failure": {
+    "exit": 1,
+    "meta": {
+      "source_file": "failure.pdf",
+      "source_format": "pdf_vector",
+      "page_number": 1,
+      "extraction_method": "normdoc2json.pdf",
+      "ocr_confidence_avg": null,
+      "requires_manual_review": false,
+      "warnings": [
+        "Page 2: simulated failure"
+      ]
+    },
+    "import_result": [
+      "karta36"
+    ]
+  }
+}

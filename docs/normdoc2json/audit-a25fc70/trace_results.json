@@ -1,0 +1,124 @@
+{
+ "b2_p0044": {
+  "seconds": 25.114,
+  "tesseract_calls": 121,
+  "tesseract_s": 23.658,
+  "same_cards": true,
+  "metrics": {
+   "cards": 1,
+   "warning_count": 117,
+   "requires_manual_review": true,
+   "numeric_correct": null,
+   "numeric_total": null,
+   "content_coverage": "schema only"
+  },
+  "errors": []
+ },
+ "b2_p0077": {
+  "seconds": 8.233,
+  "tesseract_calls": 17,
+  "tesseract_s": 6.736,
+  "same_cards": true,
+  "metrics": {
+   "cards": 1,
+   "warning_count": 32,
+   "requires_manual_review": true,
+   "numeric_correct": 37,
+   "numeric_total": 37,
+   "content_coverage": "manual fragment"
+  },
+  "errors": []
+ },
+ "b2_p0048": {
+  "seconds": 10.151,
+  "tesseract_calls": 37,
+  "tesseract_s": 9.075,
+  "same_cards": true,
+  "metrics": {
+   "cards": 1,
+   "warning_count": 32,
+   "requires_manual_review": true,
+   "numeric_correct": null,
+   "numeric_total": null,
+   "content_coverage": "schema only"
+  },
+  "errors": []
+ },
+ "b2_p0043": {
+  "seconds": 12.985,
+  "tesseract_calls": 55,
+  "tesseract_s": 11.666,
+  "same_cards": true,
+  "metrics": {
+   "cards": 1,
+   "warning_count": 72,
+   "requires_manual_review": true,
+   "numeric_correct": null,
+   "numeric_total": null,
+   "content_coverage": "schema only"
+  },
+  "errors": []
+ },
+ "b2_p0050": {
+  "seconds": 12.508,
+  "tesseract_calls": 49,
+  "tesseract_s": 11.162,
+  "same_cards": true,
+  "metrics": {
+   "cards": 1,
+   "warning_count": 68,
+   "requires_manual_review": true,
+   "numeric_correct": null,
+   "numeric_total": null,
+   "content_coverage": "schema only"
+  },
+  "errors": []
+ },
+ "b4_p0074": {
+  "seconds": 5.885,
+  "tesseract_calls": 14,
+  "tesseract_s": 4.869,
+  "same_cards": true,
+  "metrics": {
+   "cards": 1,
+   "warning_count": 48,
+   "requires_manual_review": true,
+   "numeric_correct": 16,
+   "numeric_total": 24,
+   "content_coverage": "manual fragment"
+  },
+  "errors": [
+   "final numeric matrix: 16/24 below threshold"
+  ]
+ },
+ "b2_p0018": {
+  "seconds": 16.286,
+  "tesseract_calls": 76,
+  "tesseract_s": 15.26,
+  "same_cards": true,
+  "metrics": {
+   "cards": 1,
+   "warning_count": 293,
+   "requires_manual_review": true,
+   "numeric_correct": null,
+   "numeric_total": null,
+   "content_coverage": "schema only"
+  },
+  "errors": []
+ },
+ "b2_p0197": {
+  "seconds": 8.269,
+  "tesseract_calls": 24,
+  "tesseract_s": 7.54,
+  "same_cards": true,
+  "metrics": {
+   "cards": 1,
+   "warning_count": 34,
+   "requires_manual_review": true,
+   "numeric_correct": null,
+   "numeric_total": null,
+   "content_coverage": "schema only"
+  },
+  "errors": []
+ }
+}

@@ -1,0 +1,419 @@
+{
+  "$defs": {
+    "ApplicabilityConditions": {
+      "properties": {
+        "operation_type": {
+          "description": "Вид обработки",
+          "title": "Operation Type",
+          "type": "string"
+        },
+        "production_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Тип производства",
+          "title": "Production Type"
+        },
+        "material_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Группа обрабатываемого материала и твёрдость",
+          "title": "Material Group"
+        },
+        "equipment_filter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Тип или параметры оборудования",
+          "title": "Equipment Filter"
+        },
+        "tool_material": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Материал режущей части инструмента",
+          "title": "Tool Material"
+        },
+        "extra_params": {
+          "additionalProperties": true,
+          "description": "Дополнительные условия",
+          "title": "Extra Params",
+          "type": "object"
+        }
+      },
+      "required": [
+        "operation_type"
+      ],
+      "title": "ApplicabilityConditions",
+      "type": "object"
+    },
+    "AxisCondition": {
+      "enum": [
+        "up_to",
+        "over",
+        "exact"
+      ],
+      "title": "AxisCondition",
+      "type": "string"
+    },
+    "ModifierOperation": {
+      "enum": [
+        "multiply",
+        "add",
+        "subtract",
+        "override"
+      ],
+      "title": "ModifierOperation",
+      "type": "string"
+    },
+    "NormCard": {
+      "properties": {
+        "card_id": {
+          "description": "Уникальный код нормировочной карты",
+          "title": "Card Id",
+          "type": "string"
+        },
+        "card_title": {
+          "description": "Заголовок карты",
+          "title": "Card Title",
+          "type": "string"
+        },
+        "applicability_conditions": {
+          "$ref": "#/$defs/ApplicabilityConditions"
+        },
+        "calculation_formula": {
+          "description": "Расчетная формула карты",
+          "title": "Calculation Formula",
+          "type": "string"
+        },
+        "result_unit": {
+          "default": "min",
+          "enum": [
+            "min",
+            "hour",
+            "pct"
+          ],
+          "title": "Result Unit",
+          "type": "string"
+        },
+        "table_grid": {
+          "$ref": "#/$defs/TableGrid"
+        },
+        "notes_and_coefficients": {
+          "items": {
+            "$ref": "#/$defs/NoteCoefficientRule"
+          },
+          "title": "Notes And Coefficients",
+          "type": "array"
+        }
+      },
+      "required": [
+        "card_id",
+        "card_title",
+        "applicability_conditions",
+        "calculation_formula",
+        "table_grid"
+      ],
+      "title": "NormCard",
+      "type": "object"
+    },
+    "NoteCoefficientRule": {
+      "properties": {
+        "note_id": {
+          "description": "Идентификатор правила",
+          "title": "Note Id",
+          "type": "string"
+        },
+        "raw_text": {
+          "description": "Исходный текст примечания из карты",
+          "title": "Raw Text",
+          "type": "string"
+        },
+        "condition_key": {
+          "description": "Ключ условия в паспорте детали",
+          "title": "Condition Key",
+          "type": "string"
+        },
+        "condition_value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Значение условия срабатывания",
+          "title": "Condition Value"
+        },
+        "modifier_operation": {
+          "$ref": "#/$defs/ModifierOperation",
+          "default": "multiply"
+        },
+        "target_variable": {
+          "default": "Ttbl",
+          "description": "Целевая переменная формулы",
+          "title": "Target Variable",
+          "type": "string"
+        },
+        "factor": {
+          "description": "Числовой коэффициент или поправка",
+          "title": "Factor",
+          "type": "number"
+        }
+      },
+      "required": [
+        "note_id",
+        "raw_text",
+        "condition_key",
+        "condition_value",
+        "factor"
+      ],
+      "title": "NoteCoefficientRule",
+      "type": "object"
+    },
+    "SourceFormat": {
+      "enum": [
+        "pdf_vector",
+        "pdf_scanned",
+        "pdf_hybrid",
+        "docx",
+        "doc",
+        "rtf",
+        "odt",
+        "txt",
+        "xlsx",
+        "xls",
+        "csv",
+        "ods",
+        "image",
+        "tiff"
+      ],
+      "title": "SourceFormat",
+      "type": "string"
+    },
+    "SourceMetadata": {
+      "properties": {
+        "source_file": {
+          "description": "Имя или путь к исходному файлу",
+          "title": "Source File",
+          "type": "string"
+        },
+        "source_format": {
+          "$ref": "#/$defs/SourceFormat",
+          "description": "Определённый формат документа"
+        },
+        "page_number": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Номер страницы источника",
+          "title": "Page Number"
+        },
+        "extraction_method": {
+          "description": "Метод извлечения",
+          "title": "Extraction Method",
+          "type": "string"
+        },
+        "ocr_confidence_avg": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Средняя уверенность OCR",
+          "title": "Ocr Confidence Avg"
+        },
+        "requires_manual_review": {
+          "default": false,
+          "description": "Флаг необходимости ручной проверки",
+          "title": "Requires Manual Review",
+          "type": "boolean"
+        },
+        "warnings": {
+          "description": "Диагностические предупреждения",
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_file",
+        "source_format",
+        "extraction_method"
+      ],
+      "title": "SourceMetadata",
+      "type": "object"
+    },
+    "TableGrid": {
+      "properties": {
+        "row_param_name": {
+          "description": "Имя параметра по строкам",
+          "title": "Row Param Name",
+          "type": "string"
+        },
+        "row_condition": {
+          "$ref": "#/$defs/AxisCondition",
+          "default": "up_to"
+        },
+        "col_param_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Имя параметра по столбцам",
+          "title": "Col Param Name"
+        },
+        "col_condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AxisCondition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "up_to"
+        },
+        "rows_range": {
+          "description": "Границы интервалов строк",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Rows Range",
+          "type": "array"
+        },
+        "cols_range": {
+          "description": "Границы интервалов столбцов",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Cols Range",
+          "type": "array"
+        },
+        "values_matrix": {
+          "description": "Матрица нормативных значений",
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "minItems": 1,
+          "title": "Values Matrix",
+          "type": "array"
+        }
+      },
+      "required": [
+        "row_param_name",
+        "rows_range",
+        "values_matrix"
+      ],
+      "title": "TableGrid",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_metadata": {
+      "$ref": "#/$defs/SourceMetadata"
+    },
+    "cards": {
+      "items": {
+        "$ref": "#/$defs/NormCard"
+      },
+      "minItems": 1,
+      "title": "Cards",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source_metadata",
+    "cards"
+  ],
+  "title": "NormDocDocument",
+  "type": "object"
+}

@@ -1,0 +1,37 @@
+{
+  "test_outcomes": {
+    "passed": 149
+  },
+  "unique_live_pages": 139,
+  "by_book": {
+    "1": {
+      "pages": 39,
+      "error_categories": {},
+      "checked_numeric_cells": 48,
+      "correct_numeric_cells": 41,
+      "ocr_elapsed_s": 2040.643
+    },
+    "2": {
+      "pages": 61,
+      "error_categories": {},
+      "checked_numeric_cells": 37,
+      "correct_numeric_cells": 36,
+      "ocr_elapsed_s": 1368.835
+    },
+    "3": {
+      "pages": 5,
+      "error_categories": {},
+      "checked_numeric_cells": 117,
+      "correct_numeric_cells": 115,
+      "ocr_elapsed_s": 181.296
+    },
+    "4": {
+      "pages": 34,
+      "error_categories": {},
+      "checked_numeric_cells": 48,
+      "correct_numeric_cells": 48,
+      "ocr_elapsed_s": 673.274
+    }
+  },
+  "note": "Numeric counts cover manually checked fragments only. Skips are not passes."
+}

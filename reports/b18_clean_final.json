@@ -1,0 +1,513 @@
+[
+  {
+    "file": "card01_scan.png",
+    "seconds": 6.853,
+    "correct": 29,
+    "total": 29,
+    "raw_headers": [
+      [
+        "Диаметр D, мм, до",
+        "L до 10 мм",
+        "L до 20 мм",
+        "L до 30 мм",
+        "L до 50 мм"
+      ]
+    ],
+    "expected_headers": [
+      [
+        "Диаметр D, мм, до",
+        "L до 10 мм",
+        "L до 20 мм",
+        "L до 30 мм",
+        "L до 50 мм"
+      ]
+    ],
+    "title_present": true,
+    "note_text_matches": [
+      true,
+      false,
+      false
+    ],
+    "local_headers": [
+      "NormDoc2JSON - Тест распознавания",
+      "Карта 01. Сверление отверстий",
+      "Учебные значения для проверки OCR. Для производственных расчётов не применять.",
+      "Условия применимости — сталь 45, сверло P6M5, сквозное отверстие. Табличное время Т дано в",
+      "минутах. Значения D и L задают верхние границы интервалов включительно."
+    ],
+    "local_notes": [
+      "Примечания",
+      "1. Прочерк обозначает отсутствие табличного значения.",
+      "2. Для глухого отверстия умножить ТЫ на коэффициент 1,2.",
+      "3. При L > 30 дополнительно применить коэффициент 1,3.",
+      "Учебная карта для тестирования OCR"
+    ],
+    "axes_match": true,
+    "document": {
+      "schema_version": "1.0",
+      "source_metadata": {
+        "source_file": "tests\\fixtures\\clean_scans\\card01_scan.png",
+        "source_format": "image",
+        "page_number": null,
+        "extraction_method": "tesseract_tsv",
+        "ocr_confidence_avg": 0.9364980810606061,
+        "requires_manual_review": true,
+        "warnings": [
+          "Page 1: Region 1: Table 1 R2C5: low confidence 0.79: -",
+          "Page 1: Region 1: Table 1 R2C4: low confidence 0.79: -",
+          "Page 1: Region 1: Table 1 R2C3: low confidence 0.79: 0,24",
+          "Page 1: Region 1: Table 1 R2C2: low confidence 0.79: 0.12",
+          "Page 1: Low confidence text at (1038, 499, 1152, 535): P6M5,",
+          "Page 1: Low confidence text at (1573, 498, 1783, 529): Табличное",
+          "Page 1: Low confidence text at (594, 569, 613, 591): и",
+          "Page 1: Low confidence text at (630, 561, 649, 591): L",
+          "Page 1: Low confidence text at (869, 2145, 936, 2175): ТЫ",
+          "Page 1: Low confidence text at (220, 2235, 291, 2273): При",
+          "Page 1 table 1: surrounding text requires semantic review (notes parser handoff): NormDoc2JSON - Тест распознавания | Карта 01. Сверление отверстий | Учебные значения для проверки OCR. Для производственных расчётов не применять. | Условия применимости — сталь 45, сверло P6M5, сквозное отверстие. Табличное время Т дано в | минутах. Значения D и L задают верхние границы интервалов включительно. | Примечания | 1. Прочерк обозначает отсутствие табличного значения. | 2. Для глухого отверстия умножить ТЫ на коэффициент 1,2. | 3. При L > 30 дополнительно применить коэффициент 1,3. | Учебная карта для тестирования OCR"
+        ]
+      },
+      "cards": [
+        {
+          "card_id": "CARD01_SCAN_CARD_01_P1_T1",
+          "card_title": "Карта 01. Сверление отверстий",
+          "applicability_conditions": {
+            "operation_type": "Сверление",
+            "production_type": null,
+            "material_group": "сталь",
+            "equipment_filter": null,
+            "tool_material": null,
+            "extra_params": {}
+          },
+          "calculation_formula": "Ttbl",
+          "result_unit": "min",
+          "table_grid": {
+            "row_param_name": "diameter_d_mm",
+            "row_condition": "up_to",
+            "col_param_name": "length_l_mm",
+            "col_condition": "up_to",
+            "rows_range": [
+              2.0,
+              3.0,
+              5.0,
+              8.0,
+              10.0,
+              12.0,
+              16.0,
+              20.0
+            ],
+            "cols_range": [
+              10.0,
+              20.0,
+              30.0,
+              50.0
+            ],
+            "values_matrix": [
+              [
+                0.12,
+                0.24,
+                null,
+                null
+              ],
+              [
+                0.15,
+                0.28,
+                0.41,
+                null
+              ],
+              [
+                0.18,
+                0.31,
+                0.45,
+                0.68
+              ],
+              [
+                0.22,
+                0.36,
+                0.52,
+                0.79
+              ],
+              [
+                0.25,
+                0.42,
+                0.61,
+                0.93
+              ],
+              [
+                0.29,
+                0.48,
+                0.7,
+                1.08
+              ],
+              [
+                0.35,
+                0.58,
+                0.84,
+                1.27
+              ],
+              [
+                0.43,
+                0.71,
+                1.02,
+                1.56
+              ]
+            ]
+          },
+          "notes_and_coefficients": [
+            {
+              "note_id": "NOTE_01",
+              "raw_text": "2. Для глухого отверстия умножить ТЫ на коэффициент 1.2.",
+              "condition_key": "is_blind_hole",
+              "condition_value": true,
+              "modifier_operation": "multiply",
+              "target_variable": "Ttbl",
+              "factor": 1.2
+            },
+            {
+              "note_id": "NOTE_02",
+              "raw_text": "3. При L > 30 дополнительно применить коэффициент 1.3.",
+              "condition_key": "custom_condition_2",
+              "condition_value": true,
+              "modifier_operation": "multiply",
+              "target_variable": "Ttbl",
+              "factor": 1.3
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "file": "card02_scan.png",
+    "seconds": 4.37,
+    "correct": 28,
+    "total": 28,
+    "raw_headers": [
+      [
+        "Ширина В, мм, до",
+        "Открытый паз",
+        "Открытый паз",
+        "Закрытый паз",
+        "Закрытый паз"
+      ],
+      [
+        "Ширина В, мм, до",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм"
+      ]
+    ],
+    "expected_headers": [
+      [
+        "Ширина B, мм, до",
+        "Открытый паз",
+        "",
+        "Закрытый паз",
+        ""
+      ],
+      [
+        "",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм"
+      ]
+    ],
+    "title_present": true,
+    "note_text_matches": [
+      true,
+      true
+    ],
+    "local_headers": [
+      "NormDoc2JSON - Тест распознавания",
+      "Карта 02. Фрезерование пазов",
+      "Учебные значения для проверки OCR. Для производственных расчётов не применять.",
+      "Условия применимости — алюминиевый сплав, концевая фреза, глубина паза до 5 мм. В таблице",
+      "приведено ТЫ, мин. Ширина В задаёт верхнюю границу интервала включительно."
+    ],
+    "local_notes": [
+      "Примечания",
+      "1. При глубине свыше 5 до 10 мм умножить время на 1,4.",
+      "2. Для двух одинаковых пазов рассчитать время каждого паза отдельно.",
+      "Учебная карта для тестирования OCR"
+    ],
+    "axes_match": true,
+    "document": {
+      "schema_version": "1.0",
+      "source_metadata": {
+        "source_file": "tests\\fixtures\\clean_scans\\card02_scan.png",
+        "source_format": "image",
+        "page_number": null,
+        "extraction_method": "tesseract_tsv",
+        "ocr_confidence_avg": 0.9494912742105263,
+        "requires_manual_review": true,
+        "warnings": [
+          "Page 1: Region 1: Table 1 R2C5: low confidence 0.79: 20 < L ≤ 40 мм",
+          "Page 1: Region 1: Table 1 R2C4: low confidence 0.79: L ≤ 20 мм",
+          "Page 1: Region 1: Table 1 R2C3: low confidence 0.79: 20 < L ≤ 40 мм",
+          "Page 1: Region 1: Table 1 R2C2: low confidence 0.79: L ≤ 20 мм",
+          "Page 1: Low confidence text at (391, 561, 468, 597): ТЫ,",
+          "Page 1 table 1: Часть заголовков столбцов представлена строковыми или составными метками.",
+          "Page 1 table 1: surrounding text requires semantic review (notes parser handoff): NormDoc2JSON - Тест распознавания | Карта 02. Фрезерование пазов | Учебные значения для проверки OCR. Для производственных расчётов не применять. | Условия применимости — алюминиевый сплав, концевая фреза, глубина паза до 5 мм. В таблице | приведено ТЫ, мин. Ширина В задаёт верхнюю границу интервала включительно. | Примечания | 1. При глубине свыше 5 до 10 мм умножить время на 1,4. | 2. Для двух одинаковых пазов рассчитать время каждого паза отдельно. | Учебная карта для тестирования OCR"
+        ]
+      },
+      "cards": [
+        {
+          "card_id": "CARD02_SCAN_CARD_02_P1_T1",
+          "card_title": "Карта 02. Фрезерование пазов",
+          "applicability_conditions": {
+            "operation_type": "Фрезерование",
+            "production_type": null,
+            "material_group": "алюминиевый сплав",
+            "equipment_filter": null,
+            "tool_material": null,
+            "extra_params": {}
+          },
+          "calculation_formula": "Ttbl",
+          "result_unit": "min",
+          "table_grid": {
+            "row_param_name": "width_b_mm",
+            "row_condition": "up_to",
+            "col_param_name": "length_l_mm",
+            "col_condition": "up_to",
+            "rows_range": [
+              3.0,
+              4.0,
+              6.0,
+              8.0,
+              10.0,
+              12.0,
+              16.0
+            ],
+            "cols_range": [
+              "Открытый паз | L ≤ 20 мм",
+              "Открытый паз | 20 < L ≤ 40 мм",
+              "Закрытый паз | L ≤ 20 мм",
+              "Закрытый паз | 20 < L ≤ 40 мм"
+            ],
+            "values_matrix": [
+              [
+                0.22,
+                0.37,
+                0.31,
+                0.49
+              ],
+              [
+                0.25,
+                0.42,
+                0.35,
+                0.55
+              ],
+              [
+                0.31,
+                0.51,
+                0.43,
+                0.68
+              ],
+              [
+                0.38,
+                0.63,
+                0.52,
+                0.82
+              ],
+              [
+                0.46,
+                0.76,
+                0.64,
+                1.01
+              ],
+              [
+                0.55,
+                0.91,
+                0.77,
+                1.21
+              ],
+              [
+                0.72,
+                1.19,
+                1.0,
+                1.58
+              ]
+            ]
+          },
+          "notes_and_coefficients": []
+        }
+      ]
+    }
+  },
+  {
+    "file": "card03_scan.png",
+    "seconds": 7.823,
+    "correct": 37,
+    "total": 37,
+    "raw_headers": [
+      [
+        "ØD, мм, до",
+        "L до 10",
+        "L до 20",
+        "L до 30",
+        "L до 40",
+        "L до 60"
+      ]
+    ],
+    "expected_headers": [
+      [
+        "ØD, мм, до",
+        "L до 10",
+        "L до 20",
+        "L до 30",
+        "L до 40",
+        "L до 60"
+      ]
+    ],
+    "title_present": true,
+    "note_text_matches": [
+      false,
+      true,
+      false,
+      true
+    ],
+    "local_headers": [
+      "NormDoc2JSON - Тест распознавания",
+      "Карта 03. Растачивание отверстий",
+      "Учебные значения для проверки OCR. Для производственных расчётов не применять.",
+      "Условия применимости — серый чугун, расточной резец, единичное производство. Шероховатость Ка 3,2;",
+      "квалитет IT9. Диаметр SD и длина L заданы в мм. Все значения времени указаны в минутах.",
+      "Расчётная формула",
+      "T = (ТЫ + Tvid) x Krn x Кж"
+    ],
+    "local_notes": [
+      "Примечания",
+      "1. Tvid = 0,05 мин при допуске +0,02 мм; в остальных случаях Tvid = 0.",
+      "2. Для глухого отверстия Кгл = 1,2; для сквозного Кгл = 1,0.",
+      "3. При L/D > 3 принять Kx = 1,3; иначе Kx = 1,0.",
+      "4. Прочерк обозначает отсутствие табличного значения. Десятичный разделитель — запятая.",
+      "Учебная карта для тестирования OCR"
+    ],
+    "axes_match": true,
+    "document": {
+      "schema_version": "1.0",
+      "source_metadata": {
+        "source_file": "tests\\fixtures\\clean_scans\\card03_scan.png",
+        "source_format": "image",
+        "page_number": null,
+        "extraction_method": "tesseract_tsv",
+        "ocr_confidence_avg": 0.9342505388268156,
+        "requires_manual_review": true,
+        "warnings": [
+          "Page 1: Region 1: Table 1 R2C6: low confidence 0.79: -",
+          "Page 1: Region 1: Table 1 R2C5: low confidence 0.79: -",
+          "Page 1: Region 1: Table 1 R2C4: low confidence 0.79: 0.36",
+          "Page 1: Region 1: Table 1 R2C3: low confidence 0.79: 0,28",
+          "Page 1: Region 1: Table 1 R2C2: low confidence 0.79: 0,20",
+          "Page 1: Low confidence text at (621, 560, 680, 592): SD",
+          "Page 1: Low confidence text at (247, 775, 327, 813): (ТЫ",
+          "Page 1: Low confidence text at (308, 2414, 392, 2444): L/D",
+          "Page 1: Low confidence text at (649, 2414, 698, 2444): Kx",
+          "Page 1: Low confidence text at (848, 2503, 1067, 2534): табличного",
+          "Page 1 table 1: surrounding text requires semantic review (notes parser handoff): NormDoc2JSON - Тест распознавания | Карта 03. Растачивание отверстий | Учебные значения для проверки OCR. Для производственных расчётов не применять. | Условия применимости — серый чугун, расточной резец, единичное производство. Шероховатость Ка 3,2; | квалитет IT9. Диаметр SD и длина L заданы в мм. Все значения времени указаны в минутах. | Расчётная формула | T = (ТЫ + Tvid) x Krn x Кж | Примечания | 1. Tvid = 0,05 мин при допуске +0,02 мм; в остальных случаях Tvid = 0. | 2. Для глухого отверстия Кгл = 1,2; для сквозного Кгл = 1,0. | 3. При L/D > 3 принять Kx = 1,3; иначе Kx = 1,0. | 4. Прочерк обозначает отсутствие табличного значения. Десятичный разделитель — запятая. | Учебная карта для тестирования OCR"
+        ]
+      },
+      "cards": [
+        {
+          "card_id": "CARD03_SCAN_CARD_03_P1_T1",
+          "card_title": "Карта 03. Растачивание отверстий",
+          "applicability_conditions": {
+            "operation_type": "Точение",
+            "production_type": null,
+            "material_group": "чугун",
+            "equipment_filter": null,
+            "tool_material": null,
+            "extra_params": {
+              "it_grade": "9"
+            }
+          },
+          "calculation_formula": "(ТЫ + Tvid) x Krn x Kж",
+          "result_unit": "min",
+          "table_grid": {
+            "row_param_name": "diameter_d_mm",
+            "row_condition": "up_to",
+            "col_param_name": "length_l_mm",
+            "col_condition": "up_to",
+            "rows_range": [
+              6.0,
+              8.0,
+              10.0,
+              12.0,
+              16.0,
+              20.0,
+              25.0,
+              32.0
+            ],
+            "cols_range": [
+              10.0,
+              20.0,
+              30.0,
+              40.0,
+              60.0
+            ],
+            "values_matrix": [
+              [
+                0.2,
+                0.28,
+                0.36,
+                null,
+                null
+              ],
+              [
+                0.24,
+                0.33,
+                0.43,
+                0.56,
+                null
+              ],
+              [
+                0.29,
+                0.4,
+                0.52,
+                0.67,
+                0.91
+              ],
+              [
+                0.35,
+                0.48,
+                0.63,
+                0.81,
+                1.1
+              ],
+              [
+                0.43,
+                0.59,
+                0.77,
+                0.99,
+                1.35
+              ],
+              [
+                0.52,
+                0.72,
+                0.94,
+                1.21,
+                1.65
+              ],
+              [
+                0.64,
+                0.88,
+                1.15,
+                1.48,
+                2.02
+              ],
+              [
+                0.79,
+                1.09,
+                1.42,
+                1.83,
+                2.49
+              ]
+            ]
+          },
+          "notes_and_coefficients": []
+        }
+      ]
+    }
+  }
+]

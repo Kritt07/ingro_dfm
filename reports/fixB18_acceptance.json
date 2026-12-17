@@ -1,0 +1,179 @@
+[
+  {
+    "file": "card01_straight.jpg",
+    "seconds": 7.888,
+    "correct": 29,
+    "total": 29,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "Диаметр D, мм, до",
+        "L до 10 мм",
+        "L до 20 мм",
+        "L до 30 мм",
+        "L до 50 мм"
+      ]
+    ],
+    "requires_manual_review": true
+  },
+  {
+    "file": "card01_tilted.jpg",
+    "seconds": 8.008,
+    "correct": 29,
+    "total": 29,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "Диаметр О. мм, до",
+        "L до 10 мм",
+        "L до 20 мм",
+        "L до 30 мм",
+        "L до 50 мм"
+      ]
+    ],
+    "requires_manual_review": true
+  },
+  {
+    "file": "card02_straight.jpg",
+    "seconds": 7.184,
+    "correct": 28,
+    "total": 28,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "Ширина В, мм, до",
+        "Открытый паз",
+        "Открытый паз",
+        "Закрытый паз",
+        "Закрытый паз"
+      ],
+      [
+        "Ширина В, мм, до",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм"
+      ]
+    ],
+    "requires_manual_review": true
+  },
+  {
+    "file": "card02_tilted.jpg",
+    "seconds": 9.38,
+    "correct": 28,
+    "total": 28,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "Ширина B, мм, до",
+        "Открытый паз",
+        "Открытый паз",
+        "Закрытый паз",
+        "Закрытый паз"
+      ],
+      [
+        "Ширина B, мм, до",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм"
+      ]
+    ],
+    "requires_manual_review": true
+  },
+  {
+    "file": "card03_straight.jpg",
+    "seconds": 9.235,
+    "correct": 37,
+    "total": 37,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "ØD, мм, до",
+        "Ё до 10",
+        "L до 20",
+        "L до 30",
+        "L до 40",
+        "L до 60"
+      ]
+    ],
+    "requires_manual_review": true
+  },
+  {
+    "file": "card03_tilted.jpg",
+    "seconds": 10.13,
+    "correct": 37,
+    "total": 37,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "ØD, мм, до",
+        "Ё до 10",
+        "L до 20",
+        "L до 30",
+        "L до 40",
+        "L до 60"
+      ]
+    ],
+    "requires_manual_review": true
+  },
+  {
+    "file": "card01_scan.png",
+    "seconds": 7.451,
+    "correct": 29,
+    "total": 29,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "Диаметр D, мм, до",
+        "L до 10 мм",
+        "L до 20 мм",
+        "L до 30 мм",
+        "L до 50 мм"
+      ]
+    ],
+    "requires_manual_review": true
+  },
+  {
+    "file": "card02_scan.png",
+    "seconds": 4.918,
+    "correct": 28,
+    "total": 28,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "Ширина В, мм, до",
+        "Открытый паз",
+        "Открытый паз",
+        "Закрытый паз",
+        "Закрытый паз"
+      ],
+      [
+        "Ширина В, мм, до",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм",
+        "L ≤ 20 мм",
+        "20 < L ≤ 40 мм"
+      ]
+    ],
+    "requires_manual_review": true
+  },
+  {
+    "file": "card03_scan.png",
+    "seconds": 8.128,
+    "correct": 37,
+    "total": 37,
+    "axes_match": true,
+    "raw_headers": [
+      [
+        "ØD, мм, до",
+        "L до 10",
+        "L до 20",
+        "L до 30",
+        "L до 40",
+        "L до 60"
+      ]
+    ],
+    "requires_manual_review": true
+  }
+]
