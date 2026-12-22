@@ -213,6 +213,30 @@ def _extend_open_edges(cells, bbox, horizontal, vertical):
                      cells.ocr_boxes)
 
 
+def _short_dividers(ink, regions):
+    """Split a short merged band only if every interior grid anchor has a rule."""
+    short = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((25, 1), np.uint8))
+    for _, cells in regions:
+        updated = []
+        for box in cells:
+            left, top, right, bottom = box
+            anchors = [x for x in cells.xs if left < x < right]
+            if len(anchors) < 2 or not 25 <= bottom-top < max(40, ink.shape[0]//25):
+                updated.append(box)
+                continue
+            supported = [x for x in anchors if
+                         np.mean(short[top:bottom, x-4:x+5].max(axis=1) > 0) >= .9]
+            if len(supported) != len(anchors):
+                if supported:
+                    cells.warnings.append(f'Inconsistent short dividers at {box}; review header')
+                updated.append(box)
+                continue
+            updated.extend((a, top, b, bottom)
+                           for a, b in zip([left, *anchors], [*anchors, right]))
+            cells.ocr_boxes.pop(box, None)
+        cells[:] = updated
+
+
 def detect_grid(image):
     """Find closed cell interiors and remove only long grid strokes for OCR."""
     ink = 255-image
@@ -246,6 +270,7 @@ def detect_grid(image):
                 if cells:
                     bbox = (x, y, x+w, y+h)
                     regions.append((bbox, _extend_open_edges(cells, bbox, horizontal, vertical)))
+    _short_dividers(ink, regions)
     clean = image.copy()
     clean[cv2.dilate(lines,np.ones((3,3),np.uint8)) > 0] = 255
     from .partial_tables import recover_bodies
@@ -416,9 +441,9 @@ def reconstruct_tables(regions, words: list[OCRWord], clean, threshold=.8):
             confidence = min((w.confidence for w in matched), default=None)
             interior = clean[y0+3:max(y0+3,y1-3), x0+3:max(x0+3,x1-3)]
             if confidence is not None and confidence < threshold:
-                warnings.append(f'Table {table_index} R{r0+1}C{c0+1}: low confidence {confidence:.2f}: {text}')
+                warnings.append(f'Table {table_index} R{r0+1}C{c0+1}: low confidence {confidence:.2f}: {text} bbox={crop_box}')
             if not matched and np.count_nonzero(interior < 128) > 8:
-                warnings.append(f'Table {table_index} R{r0+1}C{c0+1}: unreadable ink, stored null')
+                warnings.append(f'Table {table_index} R{r0+1}C{c0+1}: unreadable ink, stored null bbox={crop_box}')
             if r1-r0 > 1 or c1-c0 > 1:
                 table.merged_ranges.append((r0+1,c0+1,r1,c1))
             for r in range(r0,r1):

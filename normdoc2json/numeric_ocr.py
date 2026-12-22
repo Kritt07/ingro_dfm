@@ -93,13 +93,45 @@ def choose_read(baseline, attempts):
     return chosen
 
 
+def _gray_consensus(gray, baseline, engine):
+    """Keep the original word box and flag disputed readings for review."""
+    if min(gray.shape) < 20 or gray.size > 200_000:
+        return None
+    original = scalar_text(baseline)
+    votes = []
+    for scale in (2, 4):
+        patch = cv2.resize(gray[6:-6, 6:-6], None, fx=scale, fy=scale,
+                           interpolation=cv2.INTER_CUBIC)
+        try:
+            words = engine.recognize(patch, psm=7)
+        except (RuntimeError, TimeoutError, subprocess.TimeoutExpired):
+            return None
+        value = scalar_text(words)
+        if not value or words[0].confidence < .8:
+            return None
+        votes.append(value)
+    if votes == [original, original]:
+        return baseline
+    candidate = votes[0]
+    word = baseline[0]
+    if (candidate == votes[1] and '.' in candidate and
+            (original is None or candidate.replace('.', '') == original)):
+        word = replace(word, text=candidate)
+    return [replace(word, confidence=min(word.confidence, .79))]
+
+
 def refine_numeric_cells(records, readings, image, text_image, engine):
     """Retry body scalars only; records keep region and original cell ownership."""
     columns = {}
+    keys = []
     for index, (region, box) in enumerate(records):
-        key = (region, box[0], box[2])
+        key = next(((region, x, u) for x in range(box[0]-1, box[0]+2)
+                    for u in range(box[2]-1, box[2]+2) if (region, x, u) in columns),
+                   (region, box[0], box[2]))
+        keys.append(key)
         columns.setdefault(key, []).append(index)
     numeric_columns = set()
+    decimal_columns = set()
     for key, indices in columns.items():
         nonempty = [readings[i] for i in indices if readings[i]]
         count = sum(scalar_text(words) is not None for words in nonempty)
@@ -108,10 +140,32 @@ def refine_numeric_cells(records, readings, image, text_image, engine):
                            for words in nonempty)
         if count >= 2 and numeric_like >= .6 * len(nonempty):
             numeric_columns.add(key)
+        # Sparse norm tables contain many dashes in the longest-length columns.
+        if count >= 2 and any('.' in (scalar_text(words) or '') for words in nonempty):
+            decimal_columns.add(key)
     for index, (region, box) in enumerate(records):
         baseline = readings[index]
         text = ' '.join(w.text for w in baseline).strip()
+        if text in {'-', '–', '—', '−'}:
+            continue
         value = scalar_text(baseline)
+        x0, y0, x1, y1 = box
+        confident = len(baseline) == 1 and baseline[0].confidence >= .8
+        # Preserve the existing low-confidence path, which can recover missing
+        # digits too. An apparent integer alone never determines decimal placement.
+        suspect = (confident and re.fullmatch(r'\d{2,}', text)
+                   or re.fullmatch(r'[а-яА-Яa-zA-Z]|\d+[,.][!|]', text)
+                   or confident and value and '.' in value and baseline[0].confidence < .85)
+        if (text_image is not None and len(baseline) == 1 and
+                (confident and re.fullmatch(r'0\d+', text)
+                 or keys[index] in decimal_columns and suspect)):
+            result = _gray_consensus(text_image[y0:y1, x0:x1], baseline, engine)
+            if result is not None:
+                readings[index] = result
+                continue
+            if value:
+                readings[index] = [replace(baseline[0], confidence=min(.79, baseline[0].confidence))]
+                continue
         if value is not None and min(w.confidence for w in baseline) >= .8:
             continue
         # Do not reinterpret labels, ranges, formulas or several numbers as one.
@@ -119,9 +173,8 @@ def refine_numeric_cells(records, readings, image, text_image, engine):
             continue
         if len(re.findall(r'\d+(?:[.,]\d+)?', text)) > 1:
             continue
-        if value is None and (region, box[0], box[2]) not in numeric_columns:
+        if value is None and keys[index] not in numeric_columns:
             continue
-        x0, y0, x1, y1 = box
         attempts = []
         # The grayscale source retains strokes erased by adaptive binarization.
         sources = [image] if text_image is None else [image, text_image]

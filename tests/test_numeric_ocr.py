@@ -45,6 +45,37 @@ def cell_image():
     return image
 
 
+@pytest.mark.parametrize("reads,expected", [
+    (["2,9", "2.9"], "2.9"),
+    (["29", "29"], "29"),
+    (["2,9", "29"], "29"),
+    (["2,8", "2,8"], "29"),
+])
+def test_sparse_decimal_column_with_one_pixel_jitter(reads, expected):
+    class Engine:
+        def recognize(self, patch, psm):
+            assert psm == 7
+            return [word(reads.pop(0))]
+
+    image = cell_image()
+    records = [(0, (0, 0, 160, 100)), (0, (1, 100, 159, 200)), (0, (0, 200, 160, 300))]
+    result = refine_numeric_cells(records, [[word("1,7")], [word("29")], [word("—")]],
+                                  image, image, Engine())
+    assert not reads
+    assert result[1][0].text == expected
+    assert result[2][0].text == "—"
+    if expected != "29":
+        assert result[1][0].confidence < .8
+
+
+def test_integer_column_is_not_reinterpreted_as_decimals():
+    image = cell_image()
+    records = [(0, (0, y, 160, y+100)) for y in (0, 100, 200)]
+    readings = [[word("29")], [word("33")], [word("44")]]
+    result = refine_numeric_cells(records, readings, image, image, object())
+    assert [scalar_text(r) for r in result] == ["29", "33", "44"]
+
+
 def test_nonempty_suspect_is_retried_and_keeps_cell_ownership():
     image = cell_image()
     cells = [(0,y,160,y+100) for y in (0,100,200)]

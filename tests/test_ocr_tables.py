@@ -5,6 +5,21 @@ from normdoc2json.ocr_engine import OCRWord
 from normdoc2json.ocr_tables import detect_grid, reconstruct_tables
 
 
+@pytest.mark.parametrize("dividers,expected", [([60, 110], 3), ([60], 1), ([], 1)])
+def test_short_header_requires_all_dividers(dividers, expected):
+    image = np.full((300, 200), 255, np.uint8)
+    for y in (10, 44, 104, 164):
+        cv2.line(image, (10, y), (160, y), 0, 2)
+    for x in (10, 60, 110, 160):
+        cv2.line(image, (x, 104), (x, 164), 0, 2)
+        if x in (10, 160) or x in dividers:
+            cv2.line(image, (x, 10), (x, 44), 0, 2)
+    for x in (10, 160):
+        cv2.line(image, (x, 44), (x, 104), 0, 2)
+    regions, _ = detect_grid(image)
+    assert len([b for b in regions[0][1] if b[1] < 20]) == expected
+
+
 def test_cell_border_removal_preserves_edge_minus_and_digits():
     from normdoc2json.ocr_tables import cell_interior
     image=np.full((200,300),255,np.uint8)
