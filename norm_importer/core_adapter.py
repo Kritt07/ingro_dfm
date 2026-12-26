@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from norm_importer.schema import AxisCondition, NormCard, NormDocDocument
 
@@ -12,7 +12,55 @@ class UnsafeNormDocumentError(ValueError):
 
 
 SINGLE_AXIS_RE = re.compile(r"^(?:до\s*)?([+-]?\d+(?:[.,]\d+)?)$", flags=re.IGNORECASE)
+COMPOSITE_DT_AXIS_RE = re.compile(
+    r"^(?:до\s*)?([+-]?\d+(?:[.,]\d+)?)\s*\|\s*(?:до\s*)?([+-]?\d+(?:[.,]\d+)?)$",
+    flags=re.IGNORECASE,
+)
 
+def _extract_row_bounds_and_t(
+    axis_values: List[Any],
+    condition: Optional[AxisCondition],
+) -> List[Tuple[float, Optional[float]]]:
+    """
+    Разбирает ось строк:
+    - '20' -> (20.0, None)
+    - '20 | 1' -> (20.0, 1.0) (диаметр D_max и глубина резания / припуск t_max).
+    """
+    if condition != AxisCondition.UP_TO:
+        value = condition.value if condition is not None else None
+        raise UnsafeNormDocumentError(f"Неподдержанное условие оси: {value}; требуется up_to.")
+
+    parsed: List[Tuple[float, Optional[float]]] = []
+    for item in axis_values:
+        if isinstance(item, (int, float)):
+            parsed.append((float(item), None))
+            continue
+
+        if not isinstance(item, str):
+            raise UnsafeNormDocumentError(f"Неподдерживаемый тип метки оси: {type(item)}")
+
+        cleaned = item.strip()
+        m_single = SINGLE_AXIS_RE.match(cleaned)
+        if m_single:
+            parsed.append((float(m_single.group(1).replace(",", ".")), None))
+            continue
+
+        m_comp = COMPOSITE_DT_AXIS_RE.match(cleaned)
+        if m_comp:
+            d_val = float(m_comp.group(1).replace(",", "."))
+            t_val = float(m_comp.group(2).replace(",", "."))
+            parsed.append((d_val, t_val))
+            continue
+
+        raise UnsafeNormDocumentError(
+            f"Неподдержанная или неоднозначная метка оси '{item}' не может использоваться в автоматическом расчёте."
+        )
+
+    if any(not math.isfinite(d) or (t is not None and not math.isfinite(t)) for d, t in parsed):
+        raise UnsafeNormDocumentError("Границы оси должны быть конечными числами.")
+    if len(set(parsed)) != len(parsed):
+        raise UnsafeNormDocumentError("Повторяющиеся границы оси неоднозначны для расчёта.")
+    return parsed
 
 def _normalize_card_lookup_key(card: NormCard) -> str:
     """Формирует канонический ключ карты для расчётного ядра (например, 'karta36', 'karta04')."""
@@ -132,18 +180,22 @@ def adapt_norm_doc_for_calc_engine(
         grid = card.table_grid
         if not grid.cols_range:
             raise UnsafeNormDocumentError("Одномерная таблица не поддерживается потребителем D/L.")
-        if (grid.row_param_name, grid.col_param_name) != ("diameter_d_mm", "length_l_mm"):
+        if (grid.row_param_name, grid.col_param_name) not in {
+            ("diameter_d_mm", "length_l_mm"),
+            ("diameter_d_mm", "depth_h_mm"),
+        }:
             raise UnsafeNormDocumentError(
-                f"Неподдержанные параметры осей: {grid.row_param_name}/{grid.col_param_name}; требуются diameter_d_mm/length_l_mm."
+                f"Неподдержанные параметры осей: {grid.row_param_name}/{grid.col_param_name}; "
+                "требуются diameter_d_mm/length_l_mm или diameter_d_mm/depth_h_mm."
             )
 
-        rows_num = _extract_numeric_axis(card.table_grid.rows_range, card.table_grid.row_condition)
+        rows_dt = _extract_row_bounds_and_t(card.table_grid.rows_range, card.table_grid.row_condition)
         cols_num = _extract_numeric_axis(grid.cols_range, grid.col_condition)
 
         card_scale = 60.0 if card.result_unit == "hour" else 1.0
 
         card_rows_payload: List[Dict[str, Any]] = []
-        for r_idx, row_bound in enumerate(rows_num):
+        for r_idx, (row_bound, t_bound) in enumerate(rows_dt):
             row_cells = card.table_grid.values_matrix[r_idx]
             times_map: Dict[str, float] = {}
 
@@ -159,16 +211,18 @@ def adapt_norm_doc_for_calc_engine(
                 col_key = str(int(col_bound)) if col_bound.is_integer() else str(col_bound)
                 times_map[col_key] = t_val
 
-            card_rows_payload.append(
-                {
-                    "D_max": row_bound,
-                    "row_max": row_bound,
-                    "row_condition": card.table_grid.row_condition.value,
-                    "card_id": card.card_id,
-                    "formula": card.calculation_formula,
-                    "times": times_map,
-                }
-            )
+            row_dict: Dict[str, Any] = {
+                "D_max": row_bound,
+                "row_max": row_bound,
+                "row_condition": card.table_grid.row_condition.value,
+                "card_id": card.card_id,
+                "formula": card.calculation_formula,
+                "times": times_map,
+            }
+            if t_bound is not None:
+                row_dict["t_max"] = t_bound
+            card_rows_payload.append(row_dict)
+
         adapted_tables[key] = {
             "card_id": card.card_id,
             "card_title": card.card_title,

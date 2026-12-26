@@ -7,8 +7,10 @@ from norm_importer.schema import AxisCondition, CellValue, TableGrid, _parse_and
 
 AXIS_KEYWORDS: List[Tuple[str, str]] = [
     (r"диаметр|\bD\b|[Ø∅⌀]", "diameter_d_mm"),
-    (r"длин|глубин|\bL\b|\bH\b", "length_l_mm"),
-    (r"припуск|подач|\bt\b|\bS\b", "allowance_t_mm"),
+    (r"глубин|\bH\b", "depth_h_mm"),
+    (r"длин|\bL\b", "length_l_mm"),
+    (r"подач|\bS\b", "feed_s_mm"),
+    (r"припуск|\bt\b", "allowance_t_mm"),
     (r"ширин|\bB\b", "width_b_mm"),
     (r"масс|\bM\b|вес", "mass_kg"),
     (r"стол|габарит", "table_size_mm"),
