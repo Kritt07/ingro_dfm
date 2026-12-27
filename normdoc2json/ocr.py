@@ -251,6 +251,33 @@ def _has_numeric_rows(table):
                    for cell in row[1:]) >= 2 for row in rows) >= 2
 
 
+def _body_columns(table, row_count, grid):
+    """Exclude subdivisions confined to upper headers, never equal-valued cells."""
+    width = len(grid.cols_range) + 1
+    first = row_count - len(grid.values_matrix)
+    boxes = table.cell_bboxes[:row_count]
+    if (first < 3 or len(grid.values_matrix) < 3 or len(boxes) != row_count
+            or any(len(row) != width for row in boxes)):
+        return grid, []
+    drop = []
+    for c in range(2, width):
+        # Both rows nearest the data must agree with the entire body.
+        if not all(row[c] and row[c] == row[c-1] for row in boxes[first-2:]):
+            continue
+        if not any(row[c] and row[c-1] and row[c] != row[c-1] for row in boxes[:first-2]):
+            continue
+        if not all(row[c-1] == row[c-2] for row in grid.values_matrix):
+            continue
+        drop.append(c-1)
+    if not drop:
+        return grid, []
+    data = grid.model_dump()
+    data['cols_range'] = [v for i, v in enumerate(grid.cols_range) if i not in drop]
+    data['values_matrix'] = [[v for i, v in enumerate(row) if i not in drop]
+                             for row in grid.values_matrix]
+    return type(grid).model_validate(data), [i+2 for i in drop]
+
+
 def ocr_document(path, **kwargs):
     """Build Appendix A JSON model, carrying uncertain cells into diagnostics."""
     from norm_importer.schema import NormDocDocument, NormCard, SourceMetadata, SourceFormat, TableGrid, _parse_and_validate_cell
@@ -340,6 +367,9 @@ def ocr_document(path, **kwargs):
                     notes = ['Recovered body without verified axes; positional labels require manual review']
                 else:
                     grid, notes = map_raw_grid_to_table_grid(raw_grid, merged_ranges=merged_ranges)
+                    grid, removed = _body_columns(table, len(raw_grid), grid)
+                    if removed:
+                        notes.append(f'Header-only subdivisions excluded at OCR columns {removed}; review axes')
                 warnings.extend(f'Page {page.page_number} table {index}: {n}' for n in notes)
                 if not any(v is not None for row in grid.values_matrix for v in row):
                     # The contour detector can split a wide illustration panel

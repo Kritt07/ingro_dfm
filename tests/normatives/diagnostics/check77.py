@@ -1,10 +1,11 @@
 """Run after diagnose.py --page 77. Test the actual export independently of the projection."""
 import json
+import os
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-RESULTS = ROOT.parents[2] / "reports" / "diagnostics" / "results77"
+RESULTS = Path(os.getenv("INGRO_DIAGNOSTICS", ROOT.parents[2] / "reports" / "diagnostics")) / "results77"
 
 
 def load(path):

@@ -202,3 +202,31 @@ def test_multiline_cell_is_not_retried_as_one_number():
     result = refine_numeric_cells([(0,(0,0,200,250))],[[word('12',.4)]],
                                   image,None,Engine())
     assert result[0][0].text == '12'
+
+
+@pytest.mark.parametrize("original,reads,expected", [
+    ("3.95", [("1,95", .95), ("1.95", .83)], "1.95"),
+    ("3.95", [("1,95", .95), ("3,95", .96)], None),
+    ("3.95", [("1,95", .95), ("1.95", .75)], None),
+    ("3.95", [("1,96", .97)], None),
+    ("-3.95", [], None),
+    ("95", [("1,95", .99)], None),
+])
+def test_native_reads_require_consensus_and_preserve_suffix(original, reads, expected):
+    from normdoc2json.numeric_ocr import _check_leading_one
+
+    crop = np.full((40, 70), 245, np.uint8)
+    crop[5:25, 10:15] = 15
+    crop[21:29, 19:23] = 15
+    crop[5:25, 27:39] = 15
+    crop[5:25, 42:54] = 15
+
+    class Engine:
+        def recognize(self, patch, psm):
+            assert psm == 7 and patch.shape == crop.shape
+            return [word(*reads.pop(0))]
+
+    assert _check_leading_one(crop, original, Engine()) == expected
+    assert not reads
+    crop[21:29, 19:23] = 245
+    assert _check_leading_one(crop, original, Engine()) is None

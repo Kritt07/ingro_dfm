@@ -17,7 +17,7 @@ AXIS_KEYWORDS: List[Tuple[str, str]] = [
 ]
 
 INTERVAL_PATTERN = re.compile(
-    r"^\s*[+-]?\d+(?:[.,]\d+)?\s*(?:-|–|—|\.\.\.|\.\.)\s*[+-]?\d+(?:[.,]\d+)?\s*$"
+    r"^\s*[+-]?\d+(?:[.,]\d+)?\s*(?:[-–—…]|\.{2,3})\s*[+-]?\d+(?:[.,]\d+)?\s*$"
 )
 
 SINGLE_NUMBER_PATTERN = re.compile(

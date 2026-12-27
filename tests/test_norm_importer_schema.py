@@ -193,3 +193,12 @@ def test_negative_ranges_and_invalid_bounds():
             values_matrix=[[[0.1, 0.2, 0.3]]],
         )
 
+
+
+@pytest.mark.parametrize("separator", ["..", "...", "…", "–"])
+def test_decimal_range_in_merged_cell(separator):
+    from norm_importer.schema import _parse_and_validate_cell
+
+    assert _parse_and_validate_cell(f"1{separator} 1,8") == [1, 1.8]
+    with pytest.raises(ValueError):
+        _parse_and_validate_cell(f"1,8{separator} 1")

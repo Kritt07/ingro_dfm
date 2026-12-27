@@ -6,7 +6,7 @@ from enum import Enum
 from typing import Any, List, Literal, Optional, Union
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-RANGE_PATTERN = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?)\s*[-–—]\s*([+-]?\d+(?:\.\d+)?)\s*$")
+RANGE_PATTERN = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?)\s*(?:[-–—…]|\.{2,3})\s*([+-]?\d+(?:\.\d+)?)\s*$")
 
 
 def _ensure_finite_float(value: float, context: str = "числовое значение") -> float:

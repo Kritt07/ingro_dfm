@@ -100,7 +100,7 @@ def compare_body(table, region, export, ref, grids, images, out, number):
     body_boxes = [b for b in boxes if top < b[1]+b[3]/2 < bottom]
     anchors = tables._cell_anchors(body_boxes, 0)
     matrix = export["values_matrix"]
-    if len(matrix) != len(body) or any(len(row)+1 != len(region.xs)-1 for row in matrix):
+    if len(matrix) != len(body):
         raise ValueError("Export and OCR grid widths differ")
     # Never collapse equal numbers. Require the exact same physical rectangle
     # on both sides of a divider for every data row.
@@ -112,17 +112,20 @@ def compare_body(table, region, export, ref, grids, images, out, number):
         if j == 1 or any(abs(x-a) < 10 for a in anchors):
             raise ValueError("Duplicate candidate conflicts with body geometry")
         sources = [b for b in boxes if min(abs(b[0]-x),abs(b[0]+b[2]-x)) < 10]
-        duplicates.append(dict(x=x, ocr_columns=[j,j+1], export_columns=[j-1,j],
+        duplicates.append(dict(x=x, ocr_columns=[j,j+1], raw_columns=[j-1,j],
                                sources=sources, body_boxes=[row[j] for row in body],
-                               pairs=[row[j-2:j] for row in matrix]))
+                               pairs=[table.values[i][j-1:j+1] for i in indices]))
         cv2.line(canvas,(x,region.ys[0]),(x,bottom),(225,30,30),3)
     for x in anchors:
         cv2.line(canvas,(x,top),(x,bottom),(0,140,110),2)
     Image.fromarray(canvas).crop((region.xs[0]-25,region.ys[0]-25,region.xs[-1]+25,bottom+25)).save(out/"dividers.png")
-    excluded = {item["export_columns"][1] for item in duplicates}
-    projected = [[v for j,v in enumerate(row,1) if j not in excluded] for row in matrix]
+    excluded = {item["raw_columns"][1] for item in duplicates}
+    raw_width = len(region.xs)-2
+    if not all(len(row) == raw_width-len(excluded) for row in matrix):
+        raise ValueError("Export still differs from independent contour widths")
+    projected = matrix
     expected = [r[1:] for r in ref["rows"]]
-    retained = [j for j in range(1,len(matrix[0])+1) if j not in excluded]
+    retained = [j for j in range(1,raw_width+1) if j not in excluded]
     if len(retained) != len(expected[0]):
         raise ValueError("Body projection cannot be aligned to the reference")
     extra = {}

@@ -1,4 +1,4 @@
-"""Day 5 checks on real single-page PDF exports from book 2."""
+"""Regression checks on real single-page PDF exports from book 2."""
 import json
 import logging
 from pathlib import Path
@@ -25,44 +25,54 @@ def assert_warning(warnings, value):
 
 
 @pytest.mark.normatives_ocr
-def test_page44_decimal_time(tmp_path):
-    grid, warnings = export_page(tmp_path, 44)
+@pytest.mark.parametrize("number", [43, 44, 48, 50, 77])
+def test_numeric_export(tmp_path, number):
+    grid, warnings = export_page(tmp_path, number)
     reference = Path(__file__).with_name("diagnostics") / "reference.json"
-    card = json.loads(reference.read_text(encoding="utf-8"))["b2_p0044"]
-    expected_row, = [row for row in card["rows"] if row[:2] == [100, 3]]
-    length_index = card["axis"].index(75)
-    expected = expected_row[2 + length_index]
-    assert expected == 0.9
+    card = json.loads(reference.read_text(encoding="utf-8"))[f"b2_p{number:04}"]
+    assert len(grid["cols_range"]) == len(card["rows"][0]) - 1
+    assert grid["rows_range"] == [r[0] for r in card["rows"]]
+    matrix = grid["values_matrix"]
+    # Include the first row, depths, whole minutes and every printed dash.
+    for index, (row, expected) in enumerate(zip(matrix, card["rows"], strict=True)):
+        values = expected[1:]
+        if isinstance(values[0], str):
+            values[0] = [float(bound) for bound in values[0].split("..")]
+        assert row == values, f"Page {number}, row {index+1}, D={expected[0]}, t={expected[1]}"
 
-    # The current grid duplicates the diameter before depth. Keep the same
-    # length offset relative to depth when that extra column is removed.
-    matches = []
-    for diameter, row in zip(grid["rows_range"], grid["values_matrix"], strict=True):
-        if diameter != 100:
-            continue
-        depth_index = 1 if row[0] == diameter else 0
-        if row[depth_index] == 3:
-            assert row[depth_index + 1 + card["axis"].index(100)] == 1
-            matches.append(row[depth_index + 1 + length_index])
-    assert len(matches) == 1, f"Expected one row for D=100, t=3, found {len(matches)}"
-    assert matches[0] == expected, (
-        f"Book 2, page 44, D=100, t=3, L=75: expected {expected} min, got {matches[0]} min"
-    )
-    assert_warning(warnings, expected)
+    if number == 44:
+        assert matrix[0][1 + card["axis"].index(75)] == 0.9
+        assert any("Tilted grid aligned" in w for w in warnings)
+        assert matrix[-1][1 + card["axis"].index(600)] == 14
+        assert_warning(warnings, 14.0)
+    elif number == 48:
+        for length, expected in [(100, 1.95), (150, 2.9), (200, 3.3), (300, 4.4)]:
+            assert matrix[grid["rows_range"].index(125)][1 + card["axis"].index(length)] == expected
+            assert_warning(warnings, expected)
+    elif number in (43, 77):
+        assert any("Header-only subdivisions" in w for w in warnings)
 
 
 @pytest.mark.normatives_ocr
-def test_page48_decimal_times(tmp_path):
-    grid, warnings = export_page(tmp_path, 48)
+def test_two_sheets_preserve_rows_and_page_ownership(tmp_path):
+    """Card 10 spans two pages with different length columns."""
+    import pymupdf
+
+    path = tmp_path / "card10.pdf"
+    with pymupdf.open() as pair:
+        for number in (43, 44):
+            folder = tmp_path / str(number)
+            folder.mkdir()
+            with pymupdf.open(extract_page(folder, number, None)) as page:
+                pair.insert_pdf(page)
+        pair.save(path)
+    document = process_single_file(path, "rus+eng", False, logging.getLogger(__name__))
+    assert len(document.cards) == 2
     reference = Path(__file__).with_name("diagnostics") / "reference.json"
-    card = json.loads(reference.read_text(encoding="utf-8"))["b2_p0048"]
-    assert grid["rows_range"] == [r[0] for r in card["rows"]]
-    for row, expected in zip(grid["values_matrix"], card["rows"], strict=True):
-        assert row[0] == expected[1] == 1
-        assert len(row) == len(card["axis"]) + 1
-        for value, target in zip(row[1:], expected[2:], strict=True):
-            if target is None or float(target).is_integer():
-                assert value == target
-    for length, expected in [(150, 2.9), (200, 3.3), (300, 4.4)]:
-        assert grid["values_matrix"][grid["rows_range"].index(125)][1 + card["axis"].index(length)] == expected
-        assert_warning(warnings, expected)
+    cards = json.loads(reference.read_text(encoding="utf-8"))
+    for page, card in enumerate(document.cards, 1):
+        assert f"_CARD_10_P{page}_T1" in card.card_id
+        rows = cards[f"b2_p00{42+page}"]["rows"]
+        assert card.table_grid.rows_range == [row[0] for row in rows]
+        assert card.table_grid.values_matrix == [row[1:] for row in rows]
+    assert document.source_metadata.requires_manual_review

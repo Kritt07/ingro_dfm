@@ -170,3 +170,28 @@ def test_coincident_edges_cannot_split_into_duplicate_anchors():
     boxes = [(65, i*100, 150, 100) for i in range(100)] + [(200,10000,15,100)]
     assert _cell_anchors(boxes, 0) == [65,200,215]
     assert _cell_anchors(list(reversed(boxes)), 0) == [65,200,215]
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_tilted_rows_keep_merged_label_and_original_crops(direction):
+    from normdoc2json.ocr_tables import _grid_cells
+
+    def rectangle(x, y, w, h):
+        return np.array([[x, y], [x+w-1, y], [x+w-1, y+h-1], [x, y+h-1]], np.int32)
+
+    contours = [rectangle(20, 20, 175, 50), rectangle(195, 20, 225, 50)]
+    for row in range(6):
+        top = 70 + row*50
+        if row % 2 == 0:
+            contours.append(rectangle(20, top, 50, 100))
+        for col in range(7):
+            contours.append(rectangle(70+col*50, top+direction*(col-3)*3, 50, 50))
+    mask = np.zeros((400, 450), np.uint8)
+    cells = _grid_cells(contours, mask, mask)
+    assert len(cells.xs) == 9
+    assert len(cells.ys) == 8
+    assert len(cells.ocr_boxes) == len(contours)
+    assert cells.ocr_boxes[(20, 70, 70, 170)] == (20, 70, 70, 170)
+    assert cells.ocr_boxes[(70, 70, 120, 120)][1] == 70-direction*9
+    incomplete = _grid_cells(contours[:-1], mask, mask)
+    assert not any("Tilted grid" in w for w in incomplete.warnings)

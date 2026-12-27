@@ -133,3 +133,36 @@ def test_multiline_ocr_reading_order_and_column_split():
              OCRWord('Чугун', (0, 100, 35, 110), .99, (1, 1, 1)),
              OCRWord('Алюминий', (300, 100, 350, 110), .99, (1, 1, 1))]
     assert [b.text for b in ocr_text_lines(words)] == ['Чугун коэффициент 1,2', 'Алюминий']
+
+
+def test_captioned_drawing_beside_card_does_not_export_dimensions(monkeypatch):
+    drawing = OCRTable((0, 30, 200, 200), [["A", "B"], ["20", "35"]], [], [])
+    table = OCRTable((300, 30, 500, 200), GRID, [], [])
+    words = [OCRWord("Рис. 3", (10, 210, 80, 230), .99, (1, 1, 1)),
+             OCRWord("Карта 01. Сверление", (300, 0, 500, 20), .99, (2, 1, 1)),
+             OCRWord(NOTE_A, (300, 210, 500, 230), .99, (3, 1, 1))]
+    page = OCRPage("drawing.png", 1, [drawing, table], words)
+    monkeypatch.setattr("normdoc2json.ocr.iter_ocr_pages", lambda *a, **k: iter([page]))
+    document = _enrich_ocr_document_notes(ocr_document("drawing.png"))
+    card, = document.cards
+    assert card.table_grid.values_matrix == [[.28]]
+    assert [rule.factor for rule in card.notes_and_coefficients] == [1.2]
+    assert any("captioned figure" in w for w in document.source_metadata.warnings)
+
+
+def test_same_numbers_in_separate_cells_are_not_duplicate_columns():
+    from normdoc2json.ocr import _body_columns
+    from norm_importer.schema import TableGrid
+
+    grid = TableGrid(row_param_name="D", rows_range=[1, 2, 3], cols_range=["X", "Y"],
+                     values_matrix=[[2, 2], [3, 3], [4, 4]])
+    boxes = [[(i, r, i+1, r+1) for i in range(3)] for r in range(6)]
+    table = OCRTable((0, 0, 3, 6), [], boxes, [])
+    assert _body_columns(table, 6, grid) == (grid, [])
+    for r in range(1, 6):
+        boxes[r][1] = boxes[r][2] = (1, r, 3, r+1)
+    reduced, removed = _body_columns(table, 6, grid)
+    assert removed == [3]
+    assert reduced.values_matrix == [[2], [3], [4]]
+    boxes[3][2] = None
+    assert _body_columns(table, 6, grid) == (grid, [])

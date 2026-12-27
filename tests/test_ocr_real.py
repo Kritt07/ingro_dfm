@@ -72,3 +72,34 @@ def test_negative_value_near_cell_edge(engine):
     ImageDraw.Draw(image).text((2,70),'-0,28',font=font,fill=0)
     words=recognize_cells([((0,0,300,200),[(0,0,300,200)])],np.array(image),engine)
     assert ''.join(w.text for w in words)=='-0,28'
+
+
+def test_real_adjacent_tables_keep_notes_below_their_frames(tmp_path, engine):
+    import logging
+    from norm_importer.cli import process_single_file
+
+    image = Image.new("RGB", (2200, 800), "white")
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 36)
+    except OSError:
+        font = ImageFont.truetype("DejaVuSans.ttf", 36)
+    for x, title, note in [
+        (100, "Карта 01. Сверление", "При обработке чугуна коэффициент 1,2"),
+        (1200, "Карта 02. Фрезерование", "При обработке алюминия коэффициент 0,8"),
+    ]:
+        draw.text((x, 40), title, font=font, fill="black")
+        for i in range(4):
+            draw.line((x+i*270, 150, x+i*270, 600), fill="black", width=3)
+            draw.line((x, 150+i*150, x+810, 150+i*150), fill="black", width=3)
+        rows = [["D", "10", "20"], ["5", "0,28", "0"], ["10", "0,45", "0,88"]]
+        for i, row in enumerate(rows):
+            for j, value in enumerate(row):
+                draw.text((x+30+j*270, 190+i*150), value, font=font, fill="black")
+        draw.text((x, 640), note, font=font, fill="black")
+    path = tmp_path / "adjacent.png"
+    image.save(path, dpi=(300, 300))
+    doc = process_single_file(path, "rus+eng", False, logging.getLogger(__name__))
+    assert [[r.factor for r in c.notes_and_coefficients] for c in doc.cards] == [[1.2], [.8]]
+    for card in doc.cards:
+        assert card.table_grid.values_matrix == [[.28, 0], [.45, .88]]

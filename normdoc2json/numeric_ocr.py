@@ -93,11 +93,63 @@ def choose_read(baseline, attempts):
     return chosen
 
 
+def _check_leading_one(crop, original, engine):
+    """Check a narrow first glyph before enlargement distorts its strokes."""
+    if not original or not re.fullmatch(r'\d+(?:\.\d+)?', original):
+        return None
+    binary = cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+    stats = cv2.connectedComponentsWithStats((binary < 128).astype(np.uint8))[2]
+    parts = sorted(stats[1:].tolist())
+    if len(parts) < 3:
+        return None
+    _, top, width, height, area = parts[0]
+    if height < 12 or width > .38 * height or area < .6 * width * height:
+        return None
+    # Require one detached low separator and a single line of full digits.
+    small = [i for i, part in enumerate(parts) if part[3] < .65 * height]
+    if len(small) != 1 or small[0] == len(parts)-1:
+        return None
+    comma = small[0]
+    _, y, w, h, _ = parts[comma]
+    if y < top + .6*height or y+h < top+height or w > .45*height:
+        return None
+    if any(abs(y-top) > .25*height or abs(h-height) > .35*height
+           for i, (_, y, _, h, _) in enumerate(parts) if i != comma):
+        return None
+    # Allow only a missing leading digit or a substitution at that position.
+    # Neither the digit nor the decimal point is inserted by geometry alone.
+    if np.array_equal(crop, binary):
+        return None
+    votes = []
+    # In short cells the comma reaches the lower edge. Smoothing preserves
+    # the tail better than thresholding when the margin is only two pixels.
+    second = cv2.GaussianBlur(crop, (3, 3), 0) if crop.shape[0] < 40 else binary
+    for patch in (crop, second):
+        try:
+            words = engine.recognize(patch, psm=7)
+        except (RuntimeError, TimeoutError, subprocess.TimeoutExpired):
+            return None
+        value = scalar_text(words)
+        if not value or words[0].confidence < .8 or not value.startswith('1'):
+            return None
+        if len(value) != len(parts) or value.find('.') != comma:
+            return None
+        if not (comma > 1 and original == value[1:].replace('.', '') or
+                ('.' in original and original[1:] == value[1:])):
+            return None
+        votes.append(value)
+    return votes[0] if votes[0] == votes[1] else None
+
+
 def _gray_consensus(gray, baseline, engine):
     """Keep the original word box and flag disputed readings for review."""
     if min(gray.shape) < 20 or gray.size > 200_000:
         return None
     original = scalar_text(baseline)
+    if baseline[0].confidence < .9:
+        candidate = _check_leading_one(gray[6:-6, 6:-6], original, engine)
+        if candidate and candidate != original:
+            return [replace(baseline[0], text=candidate, confidence=.79)]
     votes = []
     for scale in (2, 4):
         patch = cv2.resize(gray[6:-6, 6:-6], None, fx=scale, fy=scale,
@@ -165,6 +217,12 @@ def refine_numeric_cells(records, readings, image, text_image, engine):
                 continue
             if value:
                 readings[index] = [replace(baseline[0], confidence=min(.79, baseline[0].confidence))]
+                continue
+        if (not confident and value and '.' in value and text_image is not None
+                and 20 <= y1-y0 <= 43 and 20 <= x1-x0 <= 500):
+            candidate = _check_leading_one(text_image[y0+2:y1-2, x0+2:x1-2], value, engine)
+            if candidate and candidate != value:
+                readings[index] = [replace(baseline[0], text=candidate)]
                 continue
         if value is not None and min(w.confidence for w in baseline) >= .8:
             continue

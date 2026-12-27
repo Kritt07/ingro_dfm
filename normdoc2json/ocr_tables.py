@@ -73,6 +73,63 @@ def _edge_support(mask, coordinate, start, end, *, horizontal):
     return float(np.mean(np.any(band > 0, axis=axis))) if band.size else 0.
 
 
+def _tilted_grid(contours, boxes, xs, ys):
+    """Use repeated rows as the reference when tilt has split a horizontal rule."""
+    if len(boxes) < 24:
+        return None
+    height = float(np.median([b[3] for b in boxes]))
+    if min(np.diff(ys)) >= .3 * height:
+        return None
+
+    # Group only ordinary cells. A vertically merged label has its centre
+    # between rows and would otherwise create a fictitious row of its own.
+    regular = [b for b in boxes if .75 * height <= b[3] <= 1.25 * height]
+    bands = []
+    for box in sorted(regular, key=lambda b: b[1]):
+        if not bands or box[1] - bands[-1][0][1] > .45 * height:
+            bands.append([])
+        bands[-1].append(box)
+    dense = [row for row in bands if len(row) >= 6]
+    if len(dense) < 4:
+        return None
+    tops = [float(np.median([b[1] for b in row])) for row in dense]
+    if any(not .75 * height <= gap <= 1.25 * height for gap in np.diff(tops)):
+        return None
+    # Require consistent drift across multiple rows, not just a narrow header.
+    drift = [max(row)[1] - min(row)[1] for row in dense]
+    if abs(np.median(drift)) < .15 * height:
+        return None
+    start = tops[0] - .45 * height
+    body = [b for b in boxes if b[1] >= start]
+    columns = _cell_anchors(body, 0)
+    bottoms = [float(np.median([b[1]+b[3] for b in row])) for row in dense]
+    rows = [round(tops[0]), *[round((a+b)/2) for a,b in zip(bottoms, tops[1:])],
+            round(bottoms[-1])]
+    rows = [y for y in ys if y < start] + rows
+    if len(columns) > len(xs) or len(rows) >= len(ys) or len(columns) < 3:
+        return None
+
+    # Snap the header to body columns only if every contour maps to a
+    # rectangle and the rectangles tile the entire table exactly once.
+    covered = np.zeros((len(rows)-1, len(columns)-1), dtype=bool)
+    crops = {}
+    for contour, (x, y, w, h) in zip(contours, boxes):
+        width, rect_height = cv2.minAreaRect(contour)[1]
+        if cv2.contourArea(contour) < .9 * width * rect_height:
+            return None
+        r, s = [min(range(len(rows)), key=lambda i: abs(rows[i]-v)) for v in (y, y+h)]
+        c, d = [min(range(len(columns)), key=lambda i: abs(columns[i]-v)) for v in (x, x+w)]
+        if (s <= r or d <= c or abs(rows[r]-y) > .45*height
+                or abs(rows[s]-y-h) > .45*height or covered[r:s, c:d].any()):
+            return None
+        covered[r:s, c:d] = True
+        crops[columns[c], rows[r], columns[d], rows[s]] = (x, y, x+w, y+h)
+    if not covered.all():
+        return None
+    return GridCells(sorted(crops, key=lambda b: (b[1], b[0])), columns, rows,
+                     ['Tilted grid aligned to body rows; review header'], crops)
+
+
 def _grid_cells(contours, horizontal, vertical):
     """Partition real contour interiors, never their overlapping bounding boxes.
 
@@ -87,6 +144,9 @@ def _grid_cells(contours, horizontal, vertical):
     warnings = []
     if rows < 2 or cols < 2 or rows*cols > 100000:
         return GridCells([], xs, ys, ['invalid or oversized grid'])
+    aligned = _tilted_grid(contours, boxes, xs, ys)
+    if aligned is not None:
+        return aligned
     labels = np.full((rows, cols), -1, dtype=np.int32)
     # Different holes of one contour tree cannot own the same interior point.
     for label, (contour, (x, y, w, h)) in enumerate(zip(contours, boxes)):
@@ -177,6 +237,12 @@ def _grid_cells(contours, horizontal, vertical):
 def _extend_open_edges(cells, bbox, horizontal, vertical):
     """Include open outer rows/columns where several dividers reach the same edge."""
     x0, y0, x1, y1 = bbox
+    # Measure open margins from physical contours, including slanted edges.
+    if cells and len(cells.ocr_boxes) == len(cells):
+        crops = cells.ocr_boxes.values()
+        if (min(b[0] for b in crops)-x0 < 12 and min(b[1] for b in crops)-y0 < 12
+                and x1-max(b[2] for b in crops) < 12 and y1-max(b[3] for b in crops) < 12):
+            return cells
     xs, ys = cells.xs.copy(), cells.ys.copy()
     original = (xs[0], ys[0], xs[-1], ys[-1])
     for edges, low, high, cross, mask, is_horizontal in (
