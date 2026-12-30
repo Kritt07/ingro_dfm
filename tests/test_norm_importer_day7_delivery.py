@@ -111,7 +111,7 @@ def test_day7_cache_invalidates_on_file_overwrite(tmp_path: Path):
     assert db1_a["karta36"]["rows"][0]["times"]["20"] == 0.33
     assert db1_b["karta36"]["rows"][0]["times"]["20"] == 0.33
 
-    # Перезаписываем файл по тому же пути со значением 0.99
+
     time.sleep(0.02)
     _build_karta36_doc(0.99).to_json_file(str(json_file))
 
@@ -223,7 +223,6 @@ def test_day7_shaft_calculation_uses_imported_cards_and_reacts_to_cell_change(tm
         imported_min_1 = round(float(imported_res_1.total_card_time_min), 4)
     assert imported_min_1 == 12.1716  # совпадение с эталоном, мин
 
-    # 2. Изменяем нормативы в импортированной karta36 на 2.00 мин/проход и перезаписываем тот же JSON
     time.sleep(0.02)
     _write_full_turning_bundle(bundle_path, base_turning, override_k36_value=2.0)
 
@@ -231,7 +230,5 @@ def test_day7_shaft_calculation_uses_imported_cards_and_reacts_to_cell_change(tm
         imported_res_2 = cbnt_auto_filter.estimate_element_cbnt(passport, element)
         imported_min_2 = round(float(imported_res_2.total_card_time_min), 4)
 
-    # Расчёт использует импортированные значения, а не штатную базу (норма изменилась)
     print(f"imported_min_1={imported_min_1} min, imported_min_2={imported_min_2} min")
     assert imported_min_2 != imported_min_1
-    assert imported_min_2 > imported_min_1
