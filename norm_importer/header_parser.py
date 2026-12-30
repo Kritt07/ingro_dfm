@@ -32,7 +32,7 @@ TOOL_MATERIAL_PATTERN = re.compile(
 )
 
 EQUIPMENT_PATTERN = re.compile(
-    r"([А-ЯЁа-яё\-]+\s*(?:сверлильн\w+|токарн\w+|фрезерн\w+|шлифовальн\w+|расточн\w+)\s*станк\w*)",
+    r"((?:[А-ЯЁа-яё\-]+\s+)*(?:сверлильн\w+|токарн\w+|фрезерн\w+|шлифовальн\w+|расточн\w+)(?:-[а-яё]+)*\s+станк\w*)",
     flags=re.IGNORECASE,
 )
 
@@ -189,6 +189,50 @@ def extract_surface_and_accuracy(text: str) -> Dict[str, Any]:
 
     return extra
 
+def group_header_attributes(
+    *,
+    card_id: str,
+    card_title: str,
+    card_number: Optional[str],
+    operation_type: str,
+    production_type: Optional[str],
+    material_group: Optional[str],
+    equipment_filter: Optional[str],
+    tool_material: Optional[str],
+    extra_params: Dict[str, Any],
+) -> Dict[str, Dict[str, Any]]:
+    """Разделяет атрибуты шапки нормировочной карты на 5 логических групп (План v5, День 2)."""
+    groups: Dict[str, Dict[str, Any]] = {
+        "card_identity": {
+            "card_id": card_id,
+            "card_title": card_title,
+        },
+        "process_and_production": {
+            "operation_type": operation_type,
+        },
+        "workpiece_material": {},
+        "machine_and_tooling": {},
+        "accuracy_and_geometry": {},
+    }
+    if card_number:
+        groups["card_identity"]["card_number"] = card_number
+    if production_type:
+        groups["process_and_production"]["production_type"] = production_type
+    if material_group:
+        groups["workpiece_material"]["material_group"] = material_group
+    if "hardness" in extra_params:
+        groups["workpiece_material"]["hardness"] = extra_params["hardness"]
+    if equipment_filter:
+        groups["machine_and_tooling"]["equipment_filter"] = equipment_filter
+    if tool_material:
+        groups["machine_and_tooling"]["tool_material"] = tool_material
+
+    for geom_key in ("roughness_ra", "roughness_rz", "it_grade", "ld_ratio"):
+        if geom_key in extra_params:
+            groups["accuracy_and_geometry"][geom_key] = extra_params[geom_key]
+
+    return {k: v for k, v in groups.items() if v}
+
 
 def parse_card_header(
     lines: List[str],
@@ -252,6 +296,18 @@ def parse_card_header(
     formula, formula_warnings = extract_formula_with_diagnostics(non_empty)
     result_unit, unit_warnings = detect_result_unit(non_empty, formula)
 
+    header_groups = group_header_attributes(
+        card_id=card_id,
+        card_title=card_title,
+        card_number=card_number,
+        operation_type=operation_type,
+        production_type=production_type,
+        material_group=material_group,
+        equipment_filter=equipment_filter,
+        tool_material=tool_material,
+        extra_params=extra_params,
+    )
+
     applicability = ApplicabilityConditions(
         operation_type=operation_type,
         production_type=production_type,
@@ -259,6 +315,7 @@ def parse_card_header(
         equipment_filter=equipment_filter,
         tool_material=tool_material,
         extra_params=extra_params,
+        header_groups=header_groups,
     )
 
     return ParsedCardHeader(
