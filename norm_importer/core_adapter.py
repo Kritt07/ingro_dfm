@@ -174,9 +174,13 @@ def adapt_norm_doc_for_calc_engine(
         grid = card.table_grid
         if not grid.cols_range:
             raise UnsafeNormDocumentError("Одномерная таблица не поддерживается потребителем D/L.")
-        if (grid.row_param_name, grid.col_param_name) != ("diameter_d_mm", "length_l_mm"):
+        if (grid.row_param_name, grid.col_param_name) not in {
+            ("diameter_d_mm", "length_l_mm"),
+            ("diameter_d_mm", "depth_h_mm"),
+        }:
             raise UnsafeNormDocumentError(
-                f"Неподдержанные параметры осей: {grid.row_param_name}/{grid.col_param_name}; требуются diameter_d_mm/length_l_mm."
+                f"Неподдержанные параметры осей: {grid.row_param_name}/{grid.col_param_name}; "
+                "требуются diameter_d_mm/length_l_mm или diameter_d_mm/depth_h_mm."
             )
 
         rows_dt = _extract_row_bounds_and_t(card.table_grid.rows_range, card.table_grid.row_condition)
