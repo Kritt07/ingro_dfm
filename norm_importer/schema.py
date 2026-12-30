@@ -110,6 +110,12 @@ class TableGrid(BaseModel):
     rows_range: List[Union[float, str]] = Field(..., min_length=1, description="Границы интервалов строк")
     cols_range: List[Union[float, str]] = Field(default_factory=list, description="Границы интервалов столбцов")
     values_matrix: List[List[CellValue]] = Field(..., min_length=1, description="Матрица нормативных значений")
+    row_unit: Optional[str] = Field(default=None, description="Единица измерения оси строк (mm, kg и др.).")
+    col_unit: Optional[str] = Field(default=None, description="Единица измерения оси столбцов (mm, rpm, mm/rev и др.).")
+    column_roles: list[str] = Field(
+        default_factory=list,
+        description="Разделение столбцов на режимы резания ('regime') и нормативы времени ('time') (План v5, День 3).",
+    )
 
     @field_validator("rows_range", "cols_range")
     @classmethod

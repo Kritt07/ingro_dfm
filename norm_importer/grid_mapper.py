@@ -7,8 +7,10 @@ from norm_importer.schema import AxisCondition, CellValue, TableGrid, _parse_and
 
 AXIS_KEYWORDS: List[Tuple[str, str]] = [
     (r"диаметр|\bD\b|[Ø∅⌀]", "diameter_d_mm"),
-    (r"длин|глубин|\bL\b|\bH\b", "length_l_mm"),
-    (r"припуск|подач|\bt\b|\bS\b", "allowance_t_mm"),
+    (r"глубин|\bH\b", "depth_h_mm"),
+    (r"длин|\bL\b", "length_l_mm"),
+    (r"подач|\bS\b", "feed_s_mm"),
+    (r"припуск|\bt\b", "allowance_t_mm"),
     (r"ширин|\bB\b", "width_b_mm"),
     (r"масс|\bM\b|вес", "mass_kg"),
     (r"стол|габарит", "table_size_mm"),
@@ -28,6 +30,56 @@ SINGLE_NUMBER_PATTERN = re.compile(
 BILATERAL_RANGE_PATTERN = re.compile(
     r"^\s*([+-]?\d+(?:[.,]\d+)?)\s*<\s*[A-Za-zА-Яа-яЁё]+\s*(?:≤|<=|<)\s*([+-]?\d+(?:[.,]\d+)?)\s*(?:мм|см|м|кг|шт)?\s*$"
 )
+
+UNIT_PATTERNS: List[Tuple[str, str]] = [
+    (r"мм\s*/\s*об", "mm/rev"),
+    (r"об\s*/\s*мин", "rpm"),
+    (r"м\s*/\s*мин", "m/min"),
+    (r"(?<![а-яА-Яa-zA-Z])мм(?![а-яА-Яa-zA-Z/])", "mm"),
+    (r"(?<![а-яА-Яa-zA-Z])кг(?![а-яА-Яa-zA-Z])", "kg"),
+    (r"(?<![а-яА-Яa-zA-Z])мин(?![а-яА-Яa-zA-Z/])", "min"),
+    (r"(?<![а-яА-Яa-zA-Z])(?:час\w*|ч)(?![а-яА-Яa-zA-Z])", "hour"),
+]
+
+REGIME_COL_PATTERN = re.compile(
+    r"(?:режим|подач|скорост|частот\w*\s+вращ|число\s+проход|об\s*/\s*мин|м\s*/\s*мин|мм\s*/\s*об|\b[nvs]\b)",
+    flags=re.IGNORECASE,
+)
+
+def detect_axis_unit(header_text: str) -> Optional[str]:
+    """Извлекает единицу измерения оси из текста заголовка (План v5, День 3)."""
+    for pattern, unit_code in UNIT_PATTERNS:
+        if re.search(pattern, header_text, flags=re.IGNORECASE):
+            return unit_code
+    return None
+
+def classify_column_roles(leaf_headers: List[str], upper_headers: List[str]) -> Tuple[List[str], List[str]]:
+    """
+    Разделяет столбцы таблицы после оси строк на режимы резания ('regime')
+    и нормативы времени ('time') (План v5, День 3 — стр. 77 с 13 столбцами).
+    """
+    roles: List[str] = []
+    warnings: List[str] = []
+
+    for leaf, upper in zip(leaf_headers, upper_headers):
+        combined = f"{upper} {leaf}".strip()
+        # Если в верхней шапке явно указано "Время" / "Длина L", это столбец норматива времени
+        if re.search(r"врем|длин|\bL\b|мин", upper, flags=re.IGNORECASE) and not REGIME_COL_PATTERN.search(leaf):
+            roles.append("time")
+        elif REGIME_COL_PATTERN.search(combined):
+            roles.append("regime")
+        else:
+            roles.append("time")
+
+    if "regime" in roles and "time" in roles:
+        regime_count = roles.count("regime")
+        time_count = roles.count("time")
+        warnings.append(
+            f"Обнаружена смешанная таблица режимов и времени: выделено {regime_count} ст. режимов ('regime') "
+            f"и {time_count} ст. нормативов времени ('time')."
+        )
+
+    return roles, warnings
 
 def _cell_to_clean_str(cell: object) -> str:
     if cell is None:
@@ -64,8 +116,6 @@ def _parse_axis_label(label: str, warnings: List[str], axis_kind: str) -> float 
         )
         return cleaned
 
-    # The schema can express <= and >, but cannot express < or >=. Keep
-    # these conditions in the label rather than changing their inclusivity.
     if re.search(r"(?<!<)<(?![=])|≥|>=|(?<![<>])=", cleaned.replace("<=", "≤")):
         warnings.append(f"Условие оси ({axis_kind}) '{cleaned}' сохранено без изменения границы.")
         return cleaned
@@ -321,13 +371,21 @@ def map_raw_grid_to_table_grid(
     if not rows_range:
         raise ValueError("После фильтрации пустых строк не осталось ни одной строки данных.")
 
+    row_unit = detect_axis_unit(left_header_text)
+    col_unit = detect_axis_unit(top_header_text)
+    column_roles, role_warnings = classify_column_roles(raw_leaf_headers, upper_headers)
+    warnings.extend(role_warnings)
+
     table_grid = TableGrid(
         row_param_name=row_param_name,
         row_condition=row_condition,
+        row_unit=row_unit,
         col_param_name=col_param_name,
         col_condition=col_condition,
+        col_unit=col_unit,
         rows_range=rows_range,
         cols_range=cols_range,
+        column_roles=column_roles,
         values_matrix=values_matrix,
     )
     return table_grid, warnings
