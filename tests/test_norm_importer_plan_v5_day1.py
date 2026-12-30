@@ -61,7 +61,6 @@ def test_day1_plan_v5_real_card36_shaft_manual_vs_engine_verification(tmp_path: 
     passport = NXBRepExtractor().extract_passport(snapshot_json_path=snapshot)
     element = next(e for e in passport.elements if e.geometry_type == GeometryType.CYLINDER_EXT)
 
-    # Ручной / эталонный расчёт по штатной карте № 36 (12.1716 мин)
     base_turning = copy.deepcopy(load_turning_db())
     manual_expected_min = round(float(cbnt_auto_filter.estimate_element_cbnt(passport, element).total_card_time_min), 4)
     assert manual_expected_min == 12.1716
