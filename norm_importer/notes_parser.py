@@ -174,7 +174,6 @@ def _detect_condition(line: str, fallback_idx: int) -> Tuple[str, bool | str, Op
         d2 = depth_dash.group(2).replace(",", ".")
         matched_conditions.append(("depth_mm_range", f"{d1}-{d2}"))
 
-    # Имя коэффициента не задаёт условие его применения.
     if re.search(r"нежёстк\w*|нежестк\w*", lower):
         if ("is_non_rigid", True) not in matched_conditions:
             matched_conditions.append(("is_non_rigid", True))
@@ -276,7 +275,6 @@ def _extract_clause_actions(
             op = ModifierOperation.ADD if is_add else ModifierOperation.SUBTRACT
             actions_with_pos.append((m.start(), op, converted, None))
 
-    # Прямое присваивание Tvid = 0,05 мин или Tvid = 0
     for m in OVERRIDE_TIME_PATTERN.finditer(clause):
         var_raw = m.group(1).lower()
         raw_num = m.group(2)

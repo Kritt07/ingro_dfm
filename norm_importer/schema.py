@@ -62,6 +62,7 @@ class ApplicabilityConditions(BaseModel):
     equipment_filter: Optional[str] = Field(default=None, description="Тип или параметры оборудования")
     tool_material: Optional[str] = Field(default=None, description="Материал режущей части инструмента")
     extra_params: dict[str, Any] = Field(default_factory=dict, description="Дополнительные условия")
+    header_groups: dict[str, dict[str, Any]] = Field(default_factory=dict, description="Логическая группировка атрибутов шапки карты (идентификация, материал, станок/инструмент, точность, режимы).",)
 
 
 CellValue = Union[float, List[float], None]

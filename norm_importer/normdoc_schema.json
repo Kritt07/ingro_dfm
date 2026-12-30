@@ -64,6 +64,15 @@
           "description": "Дополнительные условия",
           "title": "Extra Params",
           "type": "object"
+        },
+        "header_groups": {
+          "additionalProperties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "description": "Логическая группировка атрибутов шапки карты (идентификация, материал, станок/инструмент, точность, режимы).",
+          "title": "Header Groups",
+          "type": "object"
         }
       },
       "required": [

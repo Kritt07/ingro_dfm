@@ -17,15 +17,21 @@ COMPOSITE_DT_AXIS_RE = re.compile(
     flags=re.IGNORECASE,
 )
 
+def _normalize_card_lookup_key(card: NormCard) -> str:
+    """Формирует канонический ключ карты для расчётного ядра (например, 'karta36', 'karta04')."""
+    match = re.search(
+        r"(?:karta|card|карта)[_\s№]*(\d+[a-zа-я]?)",
+        f"{card.card_id} {card.card_title}",
+        flags=re.IGNORECASE,
+    )
+    if match:
+        return f"karta{match.group(1).lower()}"
+    return card.card_id.lower()
+
 def _extract_row_bounds_and_t(
     axis_values: List[Any],
     condition: Optional[AxisCondition],
 ) -> List[Tuple[float, Optional[float]]]:
-    """
-    Разбирает ось строк:
-    - '20' -> (20.0, None)
-    - '20 | 1' -> (20.0, 1.0) (диаметр D_max и глубина резания / припуск t_max).
-    """
     if condition != AxisCondition.UP_TO:
         value = condition.value if condition is not None else None
         raise UnsafeNormDocumentError(f"Неподдержанное условие оси: {value}; требуется up_to.")
@@ -61,18 +67,6 @@ def _extract_row_bounds_and_t(
     if len(set(parsed)) != len(parsed):
         raise UnsafeNormDocumentError("Повторяющиеся границы оси неоднозначны для расчёта.")
     return parsed
-
-def _normalize_card_lookup_key(card: NormCard) -> str:
-    """Формирует канонический ключ карты для расчётного ядра (например, 'karta36', 'karta04')."""
-    match = re.search(
-        r"(?:karta|card|карта)[_\s№]*(\d+[a-zа-я]?)",
-        f"{card.card_id} {card.card_title}",
-        flags=re.IGNORECASE,
-    )
-    if match:
-        return f"karta{match.group(1).lower()}"
-    return card.card_id.lower()
-
 
 def _extract_numeric_axis(axis_values: List[Any], condition: Optional[AxisCondition]) -> List[float]:
     """
