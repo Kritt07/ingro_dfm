@@ -1,15 +1,32 @@
 """Tesseract TSV adapter; word boxes use prepared-image pixels."""
 import csv
 import io
+import json
+import logging
 import os
 import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
+import threading
+import weakref
 from dataclasses import dataclass
 
 from PIL import Image
+
+_TSV_HEADER = ('level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\t'
+               'left\ttop\twidth\theight\tconf\ttext\n')
+
+
+def _stop_worker(process):
+    """Release the worker even if the native library stops responding."""
+    if process.poll() is None:
+        process.kill()
+    process.wait()
+    process.stdin.close()
+    process.stdout.close()
 
 
 @dataclass
@@ -46,6 +63,63 @@ class TesseractEngine:
             raise RuntimeError('Missing Tesseract languages: ' + ', '.join(sorted(missing)))
         self.header_lang = ('rus+Latin' if 'rus' in lang.split('+') else 'Latin') if (
             'Latin' in available and set(lang.split('+')) <= {'rus', 'eng'}) else None
+        self._lock = threading.Lock()
+        self._worker = None
+        self._library = None
+        if (os.name == 'nt' and tessdata and Path(resolved).is_absolute()
+                and not getattr(sys, 'frozen', False) and os.getenv('INGRO_OCR_BACKEND') != 'cli'):
+            library = Path(resolved).with_name('libtesseract-5.dll')
+            if library.is_file() and Path(resolved).name.lower() == 'tesseract.exe':
+                self._library = library
+                self._models = Path(tessdata).resolve()
+
+    def close(self):
+        """Stop the persistent worker and release loaded language models."""
+        with self._lock:
+            if self._worker is not None:
+                self._cleanup()
+                self._worker = None
+
+    def _native(self, images, psm, lang):
+        if not self._library or any(im.ndim != 2 or im.dtype.name != 'uint8' or not im.size
+                                    for im in images):
+            return None
+        with self._lock:
+            if not self._library:
+                return None
+            try:
+                if self._worker is None:
+                    script = Path(__file__).with_name('_tess_worker.py').resolve()
+                    self._worker = subprocess.Popen(
+                        [sys.executable, '-I', str(script), str(self._library)],
+                        cwd=self._models, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+                        env={**os.environ, 'OMP_THREAD_LIMIT': os.getenv('OMP_THREAD_LIMIT', '1')})
+                    self._cleanup = weakref.finalize(self, _stop_worker, self._worker)
+                proc = self._worker
+                timer = threading.Timer(self.timeout, proc.kill)
+                timer.start()
+                try:
+                    header = [lang or self.lang, psm, [im.shape for im in images]]
+                    proc.stdin.write(json.dumps(header).encode('ascii') + b'\n')
+                    proc.stdin.write(b''.join(im.tobytes() for im in images))
+                    proc.stdin.flush()
+                    size = int.from_bytes(proc.stdout.read(8), 'little')
+                    if not 0 < size <= 64 * 1024**2:
+                        raise ValueError('Missing or invalid OCR response')
+                    data = proc.stdout.read(size)
+                    if len(data) != size:
+                        raise ValueError('Truncated OCR response')
+                finally:
+                    timer.cancel()
+                return self._parse_tsv(_TSV_HEADER + data.decode('utf8'), len(images))
+            except (OSError, ValueError, KeyError) as exc:
+                if self._worker is not None:
+                    self._cleanup()
+                    self._worker = None
+                self._library = None
+                logging.getLogger(__name__).warning('Native OCR unavailable, using CLI: %s', exc)
+                return None
 
     def _run(self, args: list[str]) -> str:
         result = subprocess.run([self.executable, *args], capture_output=True,
@@ -57,6 +131,9 @@ class TesseractEngine:
 
     def recognize(self, image, psm=6, *, lang=None):
         """Recognize an entire image, returning original words and confidence."""
+        result = self._native([image], psm, lang)
+        if result is not None:
+            return result[0]
         with tempfile.TemporaryDirectory(prefix='ingro_ocr_') as folder:
             path = Path(folder) / 'page.png'
             Image.fromarray(image).save(path, dpi=(300, 300))
@@ -70,6 +147,9 @@ class TesseractEngine:
             return []
         if len(images) == 1:
             return [self.recognize(images[0], psm=psm, lang=lang)]
+        result = self._native(images, psm, lang)
+        if result is not None:
+            return result
         with tempfile.TemporaryDirectory(prefix='ingro_ocr_') as folder:
             path = Path(folder) / 'cells.tif'
             frames = [Image.fromarray(image) for image in images]
