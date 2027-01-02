@@ -104,6 +104,12 @@ def restore_comparison_bars(image, words):
 
 
 def read_header(gray, box, engine):
+    """Recognize one header outside the table scheduler."""
+    from .cell_reads import read_single
+    return read_single(header_reads(gray, box), engine)
+
+
+def header_reads(gray, box):
     """Keep the grayscale glyphs and map OCR rectangles back to page pixels."""
     x0,y0,x1,y1 = box
     inset = max(3, round(min(x1-x0, y1-y0)*.08))
@@ -124,7 +130,7 @@ def read_header(gray, box, engine):
                              interpolation=cv2.INTER_AREA)
         local = cv2.threshold(resized,0,255,cv2.THRESH_BINARY+cv2.THRESH_OTSU)[1]
         padded = np.pad(local,20,constant_values=255)
-        words = engine.recognize_header(padded,psm=6)
+        words = yield padded, 'header'
         count = sum(len(w.text) for w in words)
         score = sum(w.confidence*len(w.text) for w in words)/max(1,count)
         candidates.append((score,words,padded,candidate_scale))
@@ -137,7 +143,7 @@ def read_header(gray, box, engine):
         local = cv2.adaptiveThreshold(crop, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
                                       cv2.THRESH_BINARY, block, 9)
         padded = np.pad(local, 20, constant_values=255)
-        words = engine.recognize_header(padded, psm=6)
+        words = yield padded, 'header'
         count = sum(len(w.text) for w in words)
         score = sum(w.confidence*len(w.text) for w in words)/max(1, count)
         if words and min(w.confidence for w in words) >= .5:

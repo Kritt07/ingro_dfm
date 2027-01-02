@@ -54,6 +54,16 @@ def test_numeric_export(tmp_path, number):
 
 
 @pytest.mark.normatives_ocr
+def test_conical_turning_preserves_decimal_tail(tmp_path):
+    """Book 2, PDF page 135, card 54. First row has six times in minutes."""
+    grid, warnings = export_page(tmp_path, 135)
+    assert grid["rows_range"][0] == 30
+    assert grid["values_matrix"][0][:8] == [20, 5, 1, 1.1, 1.4, 1.5, 1.8, 1.9]
+    for value in (1.8, 1.9):
+        assert_warning(warnings, value)
+
+
+@pytest.mark.normatives_ocr
 def test_two_sheets_preserve_rows_and_page_ownership(tmp_path):
     """Card 10 spans two pages with different length columns."""
     import pymupdf

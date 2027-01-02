@@ -251,6 +251,22 @@ def _has_numeric_rows(table):
                    for cell in row[1:]) >= 2 for row in rows) >= 2
 
 
+def _index_in_row_gap(table, row, blocks):
+    """Find an unassigned index label in a gap of the final detected row."""
+    if row >= len(table.cell_bboxes):
+        return False
+    boxes = table.cell_bboxes[row]
+    for word in blocks:
+        if word.text.casefold() != 'индекс' or word.confidence < .8:
+            continue
+        x, y, right, bottom = word.bbox
+        left_edge = any(b and b[2] <= x and b[1] <= y and bottom <= b[3] for b in boxes)
+        right_edge = any(b and b[0] >= right and b[1] <= y and bottom <= b[3] for b in boxes)
+        if left_edge and right_edge and not any(b and b[0] < right and x < b[2] for b in boxes):
+            return True
+    return False
+
+
 def _body_columns(table, row_count, grid):
     """Exclude subdivisions confined to upper headers, never equal-valued cells."""
     width = len(grid.cols_range) + 1
@@ -318,9 +334,10 @@ def ocr_document(path, **kwargs):
                             r'^[\s_|]*[ПФ]оправочные\s+коэффициенты\b', str(row[0] or ''), re.I):
                         section = 'coefficient section'
                     elif (not table.body_only and r == len(raw_grid) - 1
-                          and str(row[0]).strip().casefold() == 'индекс'
-                          and any(start == end == r + 1 and left == 1 and 1 < right < len(row)
-                                  for start, left, end, right in merged_ranges)):
+                          and (_index_in_row_gap(table, r, page.blocks) or
+                               (str(row[0]).strip().casefold() == 'индекс'
+                                and any(start == end == r + 1 and left == 1 and 1 < right < len(row)
+                                        for start, left, end, right in merged_ranges)))):
                         section = 'column index row'
                     if section:
                         footer = json.dumps(raw_grid[r:], ensure_ascii=False)
@@ -392,6 +409,21 @@ def ocr_document(path, **kwargs):
                         continue
                     warnings.append(f'Page {page.page_number} table {index}: no numeric body found at '
                                     f'{table.bbox}; check source for illustration, reference text or OCR loss')
+                    continue
+                if (table.body_only and not table.header_bbox and len(page.tables) > 1
+                        and len(raw_grid) >= 4 and len(raw_grid[0]) >= 4
+                        and not _has_numeric_rows(table)):
+                    # Busy drawing contours can produce a few isolated dimensions.
+                    # Retain sparse grids of dashes and legitimate empty positions.
+                    tokens = [str(v).strip() for row in table.values for v in row
+                              if v and str(v).strip() not in {'-', '—', '–', '−'}]
+                    numbers = sum(v is not None for row in grid.values_matrix for v in row)
+                    words = sum(bool(re.fullmatch(r'[а-яёa-z]{3,}(?:\s+[а-яёa-z]+)*', s, re.I))
+                                for s in tokens)
+                    if len(tokens) >= 12 and numbers * 5 < len(tokens) and words < 2:
+                        warnings.append(f'Page {page.page_number} table {index} at {table.bbox}: '
+                                        'isolated numbers in unlabelled contours; review possible drawing')
+                        continue
                 header_text=table_header_lines(page,table,contexts)
                 numbers = {m.group(1).upper() for line in header_text
                            if (m := _CARD_TITLE.match(line))}

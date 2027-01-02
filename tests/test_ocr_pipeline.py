@@ -3,6 +3,30 @@ from PIL import Image
 from normdoc2json.ocr import iter_ocr_pages
 
 
+def test_no_empty_cards_or_isolated_drawing_dimensions(monkeypatch):
+    import pytest
+    from normdoc2json.ocr import OCRPage, ocr_document
+    from normdoc2json.ocr_tables import OCRTable
+
+    grid = OCRTable((0,0,100,100), [['N','tool','a','b','c'], [']','18 6','380','75','1,33'],
+                                     ['2','21 8','300','75','1,33']], [], [])
+    empty = OCRTable((0,110,100,160), [['x','y'],['1','?']], [], [])
+    drawing = OCRTable((0,170,100,250), [['?', 'x', '>', '|'], ['7', '?', 'a', 'b'],
+                                          ['x', 'y', 'z', '2'], ['?', '<', '>', 'u']], [], [], body_only=True)
+    page = OCRPage('scan.png', 1, [grid, empty, drawing])
+    monkeypatch.setattr('normdoc2json.ocr.iter_ocr_pages', lambda *a, **k: [page])
+    doc = ocr_document('scan.png')
+    card, = doc.cards
+    assert card.table_grid.values_matrix[0] == [None, 380, 75, 1.33]
+    assert card.table_grid.rows_range[0] == 'row_1'
+    assert doc.source_metadata.requires_manual_review
+    for reason in ('damaged row label', 'no numeric body', 'possible drawing'):
+        assert any(reason in w for w in doc.source_metadata.warnings)
+    page.tables[:] = [empty]
+    with pytest.raises(ValueError, match='No valid cards extracted'):
+        ocr_document('scan.png')
+
+
 def test_tiff_continues_after_engine_failure(tmp_path):
     frames=[Image.fromarray(np.full((100,100,3),255,np.uint8)) for _ in range(2)]
     path=tmp_path/'pages.tiff'

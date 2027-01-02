@@ -176,6 +176,18 @@ def map_raw_grid_to_table_grid(
     data_start_idx = 1
     for r_idx in range(1, len(cleaned_grid)):
         first_cell = cleaned_grid[r_idx][0]
+        # A damaged position number can look like a vertical rule. Keep the
+        # label unknown and require matching numeric columns in the next row.
+        if (first_cell in {']', '|', '['} and r_idx + 1 < len(cleaned_grid)
+                and _is_numeric_row_label(cleaned_grid[r_idx + 1][0])):
+            following = cleaned_grid[r_idx + 1]
+            pairs = zip(cleaned_grid[r_idx][1:], following[1:])
+            if sum(bool(re.fullmatch(r'\d+(?:[.,]\d+)?', a) and
+                        re.fullmatch(r'\d+(?:[.,]\d+)?', b)) for a, b in pairs) >= 3:
+                warnings.append(f"R{source_rows[r_idx]}C1: damaged row label {first_cell!r}; verify first data row")
+                cleaned_grid[r_idx][0] = ""
+                data_start_idx = r_idx
+                break
         if _is_numeric_row_label(first_cell) or (first_cell == "" and _row_has_numeric_data(cleaned_grid[r_idx])):
             data_start_idx = r_idx
             break

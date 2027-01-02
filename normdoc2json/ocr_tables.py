@@ -6,6 +6,7 @@ import numpy as np
 import re
 from .ocr_engine import OCRWord
 from .numeric_ocr import glyph_height, refine_numeric_cells
+from .cell_reads import run_cell_reads
 
 
 @dataclass
@@ -609,26 +610,31 @@ def recognize_cells(regions, image, engine, *, text_image=None):
         extended_bottom = bbox[1] + median_height * (2 if grouped else 1)
         if body_only:
             header_bottom = extended_bottom = bbox[1]
-        for x0,y0,x1,y1 in cells:
+
+        # Requests finish in different rounds. Preserve the detector's order.
+        headers = [[] for _ in cells]
+
+        def read_cell(index):
+            x0,y0,x1,y1 = cells[index]
             if y0 < extended_bottom and getattr(engine, 'header_lang', None) and text_image is not None:
-                from .header_ocr import read_header
-                enhanced = read_header(text_image, (x0,y0,x1,y1), engine)
+                from .header_ocr import header_reads
+                enhanced = yield from header_reads(text_image, (x0,y0,x1,y1))
                 # The two-row header heuristic also covers numeric cells in
                 # single-row headers. Keep their proven numeric OCR path.
                 quality = sum(w.confidence for w in enhanced)/max(1,len(enhanced))
                 if quality >= .65 and re.search(r'[A-Za-zА-Яа-я]{2,}|[DLBHØ<>≤≥]', ' '.join(w.text for w in enhanced)):
-                    header_words.extend(enhanced)
-                    continue
+                    headers[index].extend(enhanced)
+                    return
             margin=0
             crop=cell_interior(image,(x0,y0,x1,y1))
             if not crop.size:
-                continue
+                return
             original_crop = crop
             if y0 < header_bottom:
                 crop = clean_header_crop(crop)
             ink=np.argwhere(crop<128)
             if len(ink)<8:
-                continue
+                return
             top,left=ink.min(0);bottom,right=ink.max(0)+1
             patch=crop[top:bottom,left:right]
             if y0 < header_bottom:
@@ -642,16 +648,16 @@ def recognize_cells(regions, image, engine, *, text_image=None):
                 patch = cv2.resize(patch, None, fx=scale, fy=scale,
                                    interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC)
                 padded=np.pad(patch,20,constant_values=255)
-                recognized_header=engine.recognize(padded,psm=6)
+                recognized_header = yield padded, 6
                 if not recognized_header:
-                    recognized_header=engine.recognize(padded,psm=7)
+                    recognized_header = yield padded, 7
                 if text_image is not None:
                     # Local Otsu sees the original tonal information rather than
                     # the adaptive mask used to detect table borders.
                     inset = max(3, round(min(x1-x0, y1-y0) * .08))
                     gray = text_image[y0+inset:y1-inset, x0+inset:x1-inset]
                     local = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY+cv2.THRESH_OTSU)[1]
-                    local_words = engine.recognize(np.pad(local, 20, constant_values=255), psm=6)
+                    local_words = yield np.pad(local, 20, constant_values=255), 6
                     if local_words:
                         recognized_header = local_words
                         top, left, scale = inset, inset, 1.
@@ -665,8 +671,8 @@ def recognize_cells(regions, image, engine, *, text_image=None):
                 if len(points) >= 8:
                     bt, bl = points.min(0)
                     bb, br = points.max(0) + 1
-                    baseline_words = engine.recognize(np.pad(baseline[bt:bb, bl:br], 20,
-                                                            constant_values=255), psm=6)
+                    padded = np.pad(baseline[bt:bb, bl:br], 20, constant_values=255)
+                    baseline_words = yield padded, 6
                     disagreement = (' '.join(w.text for w in baseline_words) !=
                                     ' '.join(w.text for w in recognized_header))
                     def score(words):
@@ -677,17 +683,20 @@ def recognize_cells(regions, image, engine, *, text_image=None):
                         top, left, scale = bt, bl, 1.
                 for word in recognized_header:
                     a,b,c,d=word.bbox
-                    header_words.append(OCRWord(word.text,
+                    headers[index].append(OCRWord(word.text,
                         (round(x0+left+(a-20)/scale),round(y0+top+(b-20)/scale),
                          round(x0+left+(c-20)/scale),round(y0+top+(d-20)/scale)),
                         min(word.confidence, .79) if disagreement else word.confidence,word.line))
-                continue
+                return
             # Preserve multi-line glyph resolution instead of squeezing the
             # complete cell (possibly several lines) into sixty pixels.
             scale=min(1.,60/max(1.,glyph_height(patch)))
             patch=cv2.resize(patch,None,fx=scale,fy=scale)
             patches.append((patch,x0+margin+left,y0+margin+top,scale))
             records.append((region_index, (x0,y0,x1,y1)))
+
+        run_cell_reads(range(len(cells)), read_cell, engine, limit=32)
+        header_words.extend(word for words in headers for word in words)
     if not patches:
         return header_words
     width=max(p[0].shape[1] for p in patches)+40
@@ -722,13 +731,14 @@ def recognize_cells(regions, image, engine, *, text_image=None):
                     readings[index].append(OCRWord(word.text,(round(x+(a-20)/scale),round(y+(b-top)/scale),
                         round(x+(c-20)/scale),round(y+(d-top)/scale)),word.confidence,(index,*word.line[1:])))
                     break
-    for index,(patch,x,y,scale) in enumerate(patches):
-        if index in recognized:
-            continue
+    def read_missing(index):
+        patch,x,y,scale = patches[index]
         padded=np.pad(patch,20,constant_values=255)
-        for word in engine.recognize(padded,psm=7):
+        words = yield padded, 7
+        for word in words:
             a,b,c,d=word.bbox
             readings[index].append(OCRWord(word.text,(round(x+(a-20)/scale),round(y+(b-20)/scale),
                 round(x+(c-20)/scale),round(y+(d-20)/scale)),word.confidence,(100000+index,1,1)))
+    run_cell_reads([i for i in range(len(patches)) if i not in recognized], read_missing, engine)
     readings=refine_numeric_cells(records,readings,image,text_image,engine)
     return header_words + [word for words in readings for word in words]

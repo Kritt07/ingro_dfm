@@ -11,6 +11,23 @@ def word(text, confidence=.95, bbox=(20,20,45,45)):
     return OCRWord(text, bbox, confidence, (1,1,1))
 
 
+@pytest.mark.parametrize('second,expected', [('2,7', '2.7'), ('27', None), ('2,1', None)])
+def test_separator_requires_visible_tail_and_agreeing_digits(second, expected):
+    from normdoc2json.numeric_ocr import _read_low_separator
+    patch = np.full((42, 105), 250, np.uint8)
+    patch[9:35, 29:40] = patch[9:35, 57:70] = 15
+    patch[31:39, 45:50] = 20
+    class Engine:
+        votes = iter(['2,7', second])
+
+        def recognize(self, image, psm):
+            return [word(next(self.votes))]
+
+    assert _read_low_separator(patch, '27', Engine()) == expected
+    patch[35:, :] = 250
+    assert _read_low_separator(patch, '27', Engine()) is None
+
+
 @pytest.mark.parametrize('text', ['8,3.', '13 _', '9,4 |', '1-2', '15/3', '1 2', 'мин'])
 def test_scalar_does_not_silently_remove_non_numeric_content(text):
     assert scalar_text([word(text)]) is None

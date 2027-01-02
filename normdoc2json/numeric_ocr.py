@@ -7,6 +7,8 @@ import subprocess
 import cv2
 import numpy as np
 
+from .cell_reads import read_single, run_cell_reads
+
 
 def scalar_text(words):
     """Only a complete single token is a scalar; never strip punctuation/signs."""
@@ -94,6 +96,14 @@ def choose_read(baseline, attempts):
 
 
 def _check_leading_one(crop, original, engine):
+    return read_single(_leading_one_reads(crop, original), engine)
+
+
+def _read_low_separator(gray, original, engine):
+    return read_single(_separator_reads(gray, original), engine)
+
+
+def _leading_one_reads(crop, original):
     """Check a narrow first glyph before enlargement distorts its strokes."""
     if not original or not re.fullmatch(r'\d+(?:\.\d+)?', original):
         return None
@@ -126,7 +136,7 @@ def _check_leading_one(crop, original, engine):
     second = cv2.GaussianBlur(crop, (3, 3), 0) if crop.shape[0] < 40 else binary
     for patch in (crop, second):
         try:
-            words = engine.recognize(patch, psm=7)
+            words = (yield patch, 7)
         except (RuntimeError, TimeoutError, subprocess.TimeoutExpired):
             return None
         value = scalar_text(words)
@@ -141,13 +151,53 @@ def _check_leading_one(crop, original, engine):
     return votes[0] if votes[0] == votes[1] else None
 
 
-def _gray_consensus(gray, baseline, engine):
+def _separator_reads(gray, original):
+    """Recheck a detached low mark between digits before tight cropping."""
+    if not original or not re.fullmatch(r'\d{2,}', original):
+        return None
+    crop = gray[3:-3, 3:-3]
+    binary = cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+    parts = sorted(cv2.connectedComponentsWithStats((binary < 128).astype(np.uint8))[2][1:].tolist())
+    if len(parts) != len(original) + 1 or np.array_equal(crop, binary):
+        return None
+    height = max(p[3] for p in parts)
+    small = [i for i, p in enumerate(parts) if p[3] < .6 * height]
+    if height < 12 or len(small) != 1 or not 0 < small[0] < len(original):
+        return None
+    pos = small[0]
+    x, y, w, h, area = parts[pos]
+    if (w > .45 * height or area < 5 or x < parts[pos-1][0] + parts[pos-1][2]
+            or x + w > parts[pos+1][0]):
+        return None
+    if any(hh < .75 * height or y < top + .6 * hh or y+h <= top+hh
+           for i, (_, top, _, hh, _) in enumerate(parts) if i != pos):
+        return None
+    margin = round(.4 * height)
+    left = max(0, parts[0][0] - margin)
+    right = parts[-1][0] + parts[-1][2] + margin
+    for source in (crop, binary):
+        patch = np.pad(source[:, left:right], 12, constant_values=255)
+        try:
+            words = (yield patch, 7)
+        except (RuntimeError, TimeoutError, subprocess.TimeoutExpired):
+            return None
+        value = scalar_text(words)
+        if (not value or words[0].confidence < .8 or value.find('.') != pos
+                or value.replace('.', '') != original):
+            return None
+    return value
+
+
+def _gray_consensus(gray, baseline):
     """Keep the original word box and flag disputed readings for review."""
     if min(gray.shape) < 20 or gray.size > 200_000:
         return None
     original = scalar_text(baseline)
+    candidate = yield from _separator_reads(gray, original)
+    if candidate:
+        return [replace(baseline[0], text=candidate, confidence=.79)]
     if baseline[0].confidence < .9:
-        candidate = _check_leading_one(gray[6:-6, 6:-6], original, engine)
+        candidate = yield from _leading_one_reads(gray[6:-6, 6:-6], original)
         if candidate and candidate != original:
             return [replace(baseline[0], text=candidate, confidence=.79)]
     votes = []
@@ -155,7 +205,7 @@ def _gray_consensus(gray, baseline, engine):
         patch = cv2.resize(gray[6:-6, 6:-6], None, fx=scale, fy=scale,
                            interpolation=cv2.INTER_CUBIC)
         try:
-            words = engine.recognize(patch, psm=7)
+            words = (yield patch, 7)
         except (RuntimeError, TimeoutError, subprocess.TimeoutExpired):
             return None
         value = scalar_text(words)
@@ -195,11 +245,13 @@ def refine_numeric_cells(records, readings, image, text_image, engine):
         # Sparse norm tables contain many dashes in the longest-length columns.
         if count >= 2 and any('.' in (scalar_text(words) or '') for words in nonempty):
             decimal_columns.add(key)
-    for index, (region, box) in enumerate(records):
+
+    def refine_cell(index):
+        _, box = records[index]
         baseline = readings[index]
         text = ' '.join(w.text for w in baseline).strip()
         if text in {'-', '–', '—', '−'}:
-            continue
+            return
         value = scalar_text(baseline)
         x0, y0, x1, y1 = box
         confident = len(baseline) == 1 and baseline[0].confidence >= .8
@@ -211,28 +263,28 @@ def refine_numeric_cells(records, readings, image, text_image, engine):
         if (text_image is not None and len(baseline) == 1 and
                 (confident and re.fullmatch(r'0\d+', text)
                  or keys[index] in decimal_columns and suspect)):
-            result = _gray_consensus(text_image[y0:y1, x0:x1], baseline, engine)
+            result = yield from _gray_consensus(text_image[y0:y1, x0:x1], baseline)
             if result is not None:
                 readings[index] = result
-                continue
+                return
             if value:
                 readings[index] = [replace(baseline[0], confidence=min(.79, baseline[0].confidence))]
-                continue
+                return
         if (not confident and value and '.' in value and text_image is not None
                 and 20 <= y1-y0 <= 43 and 20 <= x1-x0 <= 500):
-            candidate = _check_leading_one(text_image[y0+2:y1-2, x0+2:x1-2], value, engine)
+            candidate = yield from _leading_one_reads(text_image[y0+2:y1-2, x0+2:x1-2], value)
             if candidate and candidate != value:
                 readings[index] = [replace(baseline[0], text=candidate)]
-                continue
+                return
         if value is not None and min(w.confidence for w in baseline) >= .8:
-            continue
+            return
         # Do not reinterpret labels, ranges, formulas or several numbers as one.
         if re.search(r'[A-Za-zА-Яа-я]{2,}|\d\s*[-–—/]\s*\d|[=<>≤≥%]', text):
-            continue
+            return
         if len(re.findall(r'\d+(?:[.,]\d+)?', text)) > 1:
-            continue
+            return
         if value is None and keys[index] not in numeric_columns:
-            continue
+            return
         attempts = []
         # The grayscale source retains strokes erased by adaptive binarization.
         sources = [image] if text_image is None else [image, text_image]
@@ -255,7 +307,7 @@ def refine_numeric_cells(records, readings, image, text_image, engine):
                 continue  # identical pixels are not an independent vote
             prepared_images.append(patch)
             try:
-                words = engine.recognize(patch, psm=7)
+                words = (yield patch, 7)
             except (RuntimeError, TimeoutError, subprocess.TimeoutExpired):
                 # An optional retry must not discard the entire table.
                 readings[index] = [replace(w, confidence=min(w.confidence, .79)) for w in baseline]
@@ -286,7 +338,7 @@ def refine_numeric_cells(records, readings, image, text_image, engine):
             if candidates:
                 (patch,left,top,scale), _ = max(candidates,key=lambda item:item[1][0].confidence)
                 try:
-                    extra = engine.recognize(patch,psm=13)
+                    extra = (yield patch, 13)
                 except (RuntimeError, TimeoutError, subprocess.TimeoutExpired):
                     extra = []
                 mapped = []
@@ -297,4 +349,6 @@ def refine_numeric_cells(records, readings, image, text_image, engine):
                         round(y0+top+(d-20)/scale)),line=(200000+index,1,1)))
                 chosen = choose_read(readings[index],attempts+[mapped])
         readings[index] = chosen
+
+    run_cell_reads(range(len(records)), refine_cell, engine)
     return readings

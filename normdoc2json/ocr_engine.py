@@ -62,15 +62,42 @@ class TesseractEngine:
             Image.fromarray(image).save(path, dpi=(300, 300))
             raw = self._run([str(path), 'stdout', *self.options, '-l', lang or self.lang,
                              '--oem', '1', '--psm', str(psm), '-c', 'tessedit_create_tsv=1'])
-        words = []
+        return self._parse_tsv(raw, 1)[0]
+
+    def recognize_batch(self, images, psm, *, lang=None):
+        """Use one lossless TIFF page per patch, keeping page-local boxes."""
+        if not images:
+            return []
+        if len(images) == 1:
+            return [self.recognize(images[0], psm=psm, lang=lang)]
+        with tempfile.TemporaryDirectory(prefix='ingro_ocr_') as folder:
+            path = Path(folder) / 'cells.tif'
+            frames = [Image.fromarray(image) for image in images]
+            frames[0].save(path, save_all=True, append_images=frames[1:], dpi=(300, 300))
+            raw = self._run([str(path), 'stdout', *self.options, '-l', lang or self.lang,
+                             '--oem', '1', '--psm', str(psm), '-c', 'tessedit_create_tsv=1'])
+        return self._parse_tsv(raw, len(images))
+
+    @staticmethod
+    def _parse_tsv(raw, count):
+        pages = [[] for _ in range(count)]
+        seen = 0
         for row in csv.DictReader(io.StringIO(raw), delimiter='\t', quoting=csv.QUOTE_NONE):
+            if count > 1:
+                if row.get('level') == '1':
+                    seen += 1
+                if not 1 <= seen <= count or row.get('page_num') != str(seen):
+                    raise ValueError('Unexpected Tesseract page order')
             if row['level'] != '5' or not row.get('text', '').strip():
                 continue
             x, y, w, h = (int(row[k]) for k in ('left', 'top', 'width', 'height'))
+            words = pages[seen - 1] if count > 1 else pages[0]
             words.append(OCRWord(row['text'], (x, y, x+w, y+h),
                                  max(0., min(1., float(row['conf']) / 100)),
                                  (int(row['block_num']), int(row['par_num']), int(row['line_num']))))
-        return words
+        if count > 1 and seen != count:
+            raise ValueError('Incomplete Tesseract batch')
+        return pages
 
     def recognize_header(self, image, psm=6):
         """Use the broader Latin alphabet only for mixed-script table headers."""
